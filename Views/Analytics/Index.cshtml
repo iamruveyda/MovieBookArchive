@@ -1,0 +1,298 @@
+@*
+ * Dosya Adı: Views/Analytics/Index.cshtml
+ * Açıklama: Yönetici (Admin) ve Editör (Editor) rolleri için ortak analiz arayüzüdür.
+ *           Yönetici rolünde kullanıcı dağılımını, giriş loglarını ve toplam kişisel arşiv sayılarını;
+ *           Editör rolünde ise öneri havuzu katkılarını ve afişi eksik yapımlar listesini gösterir.
+ *@
+
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Analiz Paneli";
+    bool isAdmin = User.IsInRole("Admin");
+
+    // Yönetici (Admin) kullanıcı ve oturum metrikleri
+    int totalUsers = ViewBag.TotalUsers is int tu ? tu : 0;
+    int activeUsers = ViewBag.ActiveUsers is int au ? au : 0;
+    int adminCount = ViewBag.AdminCount is int ac ? ac : 0;
+    int editorCount = ViewBag.EditorCount is int ec ? ec : 0;
+    int memberCount = ViewBag.MemberCount is int mc ? mc : 0;
+    int todayLogins = ViewBag.TodayLogins is int tl ? tl : 0;
+    int weeklyLogins = ViewBag.WeeklyLogins is int wl ? wl : 0;
+
+    // Ortak film öneri havuzu ve Editör seçim metrikleri
+    int refMovieTotal = ViewBag.RefMovieTotal is int rmt ? rmt : 0;
+    int refMovieWithPoster = ViewBag.RefMovieWithPoster is int rmwp ? rmwp : 0;
+    int refMovieMissingPoster = ViewBag.RefMovieMissingPoster is int rmmp ? rmmp : 0;
+    int refMovieLocal = ViewBag.RefMovieLocal is int rml ? rml : 0;
+    int refMovieForeign = ViewBag.RefMovieForeign is int rmf ? rmf : 0;
+    int refMovieAnimation = ViewBag.RefMovieAnimation is int rma ? rma : 0;
+    int myRefContributions = ViewBag.MyRefContributions is int mrc ? mrc : 0;
+
+    // Gizlilik korumalı toplam arşiv sayaçları (içerik detayı gösterilmez)
+    int totalPrivateMovies = ViewBag.TotalPrivateMovies is int tpm ? tpm : 0;
+    int totalPrivateBooks = ViewBag.TotalPrivateBooks is int tpb ? tpb : 0;
+
+    // Tablo ve liste veri kaynakları
+    var recentLogins = ViewBag.RecentLogins as List<LoginLog> ?? new List<LoginLog>();
+    var recentRefMovies = ViewBag.RecentRefMovies as List<ReferenceMovie> ?? new List<ReferenceMovie>();
+    var missingPosterMovies = ViewBag.MissingPosterMovies as List<ReferenceMovie> ?? new List<ReferenceMovie>();
+
+    int posterCompletionPercent = refMovieTotal > 0
+        ? (int)Math.Round((double)refMovieWithPoster * 100 / refMovieTotal)
+        : 0;
+}
+
+@* Sayfa üst başlığı ve role göre değişen hızlı erişim butonları *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1">
+            <i class="bi bi-bar-chart-line text-admin-accent me-2"></i>@(isAdmin ? "Sistem Yönetim ve Analiz Paneli" :
+                                "Öneri Havuzu ve Kürasyon Analizi")
+        </h3>
+        <p class="text-secondary small mb-0">
+            @(isAdmin ? "Platform kullanıcı dağılımı, günlük oturum hareketleri ve ortak öneri havuzu sağlığı" : "Ortak öneri veri havuzu kürasyonu ve eksik afiş takip özeti")
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        @if (isAdmin)
+        {
+            <a asp-controller="User" asp-action="Index" class="btn btn-warning fw-semibold text-dark btn-sm">
+                <i class="bi bi-person-gear me-1"></i>Kullanıcı Yönetimi
+            </a>
+        }
+        else
+        {
+            <a asp-controller="ReferenceMovie" asp-action="Index" asp-route-posterStatus="MISSING"
+               class="btn btn-outline-danger btn-sm">
+                <i class="bi bi-image me-1"></i>Afişi Eksikler (@refMovieMissingPoster)
+            </a>
+        }
+        <a asp-controller="ReferenceMovie" asp-action="Index" class="btn btn-movie-accent btn-sm">
+            <i class="bi bi-database me-1"></i>Film Öneri Havuzu
+        </a>
+        <a asp-controller="ReferenceBook" asp-action="Index" class="btn btn-book-accent btn-sm">
+            <i class="bi bi-archive me-1"></i>Kitap Öneri Havuzu
+        </a>
+    </div>
+</div>
+
+@* Üst özet kartları: İlk iki kart role göre (Yönetici: Kullanıcı/Giriş, Editör: Katkı/Eksik Afiş) değişir *@
+<div class="row g-3 mb-4">
+    @if (isAdmin)
+    {
+        <div class="col-md-6 col-xl-3">
+            <div class="archive-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold">TOPLAM KULLANICI</span>
+                    <i class="bi bi-people text-admin-accent fs-5"></i>
+                </div>
+                <div class="display-6 fw-bold text-white mb-2">@totalUsers</div>
+                <div class="d-flex flex-wrap gap-1">
+                    <span class="badge bg-secondary">Üye: @memberCount</span>
+                    <span class="badge bg-info-accent-soft">Editör: @editorCount</span>
+                    <span class="badge bg-danger">Yönetici: @adminCount</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="archive-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold">GÜNLÜK / HAFTALIK GİRİŞ</span>
+                    <i class="bi bi-activity text-movie-accent fs-5"></i>
+                </div>
+                <div class="display-6 fw-bold text-white mb-2">
+                    @todayLogins <span class="fs-6 fw-normal text-secondary">bugün</span>
+                </div>
+                <div class="small text-secondary">
+                    Son 7 gün: <strong class="text-white">@weeklyLogins</strong> oturum • Aktif: <strong
+                    class="text-movie-accent">@activeUsers</strong>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="col-md-6 col-xl-3">
+            <div class="archive-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold">BENİM KATKILARIM</span>
+                    <i class="bi bi-award text-info-accent fs-5"></i>
+                </div>
+                <div class="display-6 fw-bold text-white mb-2">@myRefContributions</div>
+                <div class="small text-secondary">Öneri havuzuna eklediğiniz kayıtlar</div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-xl-3">
+            <div class="archive-card p-3 h-100">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="text-secondary small fw-semibold">AFİŞ BEKLEYENLER</span>
+                    <i class="bi bi-exclamation-circle text-danger fs-5"></i>
+                </div>
+                <div class="display-6 fw-bold text-white mb-2">@refMovieMissingPoster</div>
+                <div class="small text-secondary">Kapak yüklenmesi gereken havuz filmleri</div>
+            </div>
+        </div>
+    }
+
+    <div class="col-md-6 col-xl-3">
+        <div class="archive-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-secondary small fw-semibold">FİLM ÖNERİ HAVUZU</span>
+                <i class="bi bi-database text-movie-accent fs-5"></i>
+            </div>
+            <div class="display-6 fw-bold text-white mb-2">@refMovieTotal</div>
+            <div class="d-flex flex-wrap gap-1">
+                <span class="badge badge-code-A">Animasyon @refMovieAnimation</span>
+                <span class="badge badge-code-Y">Yabancı @refMovieForeign</span>
+                <span class="badge badge-code-TR">Yerli @refMovieLocal</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 col-xl-3">
+        <div class="archive-card p-3 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-secondary small fw-semibold">AFİŞ DOLULUK ORANI</span>
+                <i class="bi bi-pie-chart text-info-accent fs-5"></i>
+            </div>
+            <div class="display-6 fw-bold text-white mb-2">%@posterCompletionPercent</div>
+            <div class="small text-secondary">
+                Afişli: <strong class="text-movie-accent">@refMovieWithPoster</strong> • Eksik: <strong
+                class="text-danger">@refMovieMissingPoster</strong>
+                @if (isAdmin)
+                {
+                    <span> • Kişisel Arşiv: <strong class="text-white">@(totalPrivateMovies +
+                                                                        totalPrivateBooks)</strong></span>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Alt detay tabloları: Sol blok role göre (Son Girişler veya Afişi Eksikler), sağ blok ortak havuz akışı *@
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="archive-card p-4 h-100">
+                @if (isAdmin)
+                {
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="fw-bold text-white mb-0">
+                            <i class="bi bi-clock-history text-admin-accent me-2"></i>Son Oturum Hareketleri
+                        </h6>
+                        <a asp-controller="User" asp-action="Index" class="small text-admin-accent text-decoration-none">Tüm
+                            Hesaplar →</a>
+                        </div>
+                        @if (!recentLogins.Any())
+                        {
+                            <p class="text-secondary small mb-0">Henüz giriş kaydı oluşmadı.</p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-dark table-sm align-middle mb-0">
+                                    <thead>
+                                        <tr class="text-secondary small">
+                                            <th>Kullanıcı</th>
+                                            <th>Rol</th>
+                                            <th class="text-end">Giriş Zamanı</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var log in recentLogins)
+                                        {
+                                            var rName = log.User?.Role?.RoleName ?? "Member";
+                                            var rLabel = rName == "Admin" ? "Yönetici" : (rName == "Editor" ? "Editör" : "Kullanıcı");
+                                            var rBadge = rName == "Admin" ? "bg-danger" : (rName == "Editor" ? "bg-info-accent-soft" :
+                                "bg-secondary");
+                                            <tr>
+                                                <td class="fw-semibold text-white">@(log.User?.Username ?? "-")</td>
+                                                <td><span class="badge @rBadge" style="font-size: 0.68rem;">@rLabel</span></td>
+                                                <td class="text-end text-secondary small">@log.LoginAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    }
+            else
+                    {
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-white mb-0">
+                                <i class="bi bi-image text-danger me-2"></i>Afiş Bekleyen Havuz Filmleri
+                            </h6>
+                            <a asp-controller="ReferenceMovie" asp-action="Index" asp-route-posterStatus="MISSING"
+                               class="small text-danger text-decoration-none">Tümü →</a>
+                        </div>
+                        @if (!missingPosterMovies.Any())
+                        {
+                            <p class="text-movie-accent small mb-0">
+                                <i class="bi bi-check2-all me-1"></i>Öneri havuzundaki tüm filmlerin afişleri tamamlanmış.
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="list-group list-group-flush">
+                                @foreach (var m in missingPosterMovies)
+                                {
+                                    <div
+                                        class="list-group-item bg-transparent text-white border-secondary border-opacity-25 px-0 py-2 d-flex justify-content-between align-items-center">
+                                        <div class="text-truncate">
+                                            <span class="fw-semibold">@m.OriginalTitle</span>
+                                            <span class="text-secondary small ms-1">@(m.ReleaseYear.HasValue ? $"({m.ReleaseYear})" :
+                                                                                                                            "")</span>
+                                            </div>
+                                            <span class="badge bg-danger bg-opacity-25 text-danger" style="font-size: 0.68rem;">Afiş Yok</span>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+
+                <div class="col-lg-6">
+                    <div class="archive-card p-4 h-100">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h6 class="fw-bold text-white mb-0">
+                                <i class="bi bi-database text-movie-accent me-2"></i>Öneri Havuzuna Son Eklenenler
+                            </h6>
+                            <a asp-controller="ReferenceMovie" asp-action="Index"
+                               class="small text-movie-accent text-decoration-none">Tümü →</a>
+                        </div>
+                        @if (!recentRefMovies.Any())
+                        {
+                            <p class="text-secondary small mb-0">Öneri havuzunda henüz film bulunmuyor.</p>
+                        }
+                        else
+                        {
+                            <div class="list-group list-group-flush">
+                                @foreach (var rm in recentRefMovies)
+                                {
+                                    <div
+                                        class="list-group-item bg-transparent text-white border-secondary border-opacity-25 px-0 py-2 d-flex justify-content-between align-items-center">
+                                        <div class="d-flex align-items-center gap-2 text-truncate">
+                                            <span class="badge bg-movie-accent-soft">@(rm.PageCode ?? "Y")</span>
+                                            <span class="fw-semibold text-truncate">@rm.OriginalTitle</span>
+                                            @if (!string.IsNullOrEmpty(rm.LocalTitle))
+                                            {
+                                                <span class="text-secondary small text-truncate">(@rm.LocalTitle)</span>
+                                            }
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2">
+                                            @if (string.IsNullOrEmpty(rm.CoverImage))
+                                            {
+                                                <span class="badge bg-danger bg-opacity-25 text-danger" style="font-size: 0.65rem;">Afiş
+                                                    Eksik</span>
+                                                }
+                                                <span class="text-secondary small">@rm.ReleaseYear</span>
+                                            </div>
+                                        </div>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>

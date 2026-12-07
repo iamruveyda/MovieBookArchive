@@ -1,0 +1,197 @@
+@*
+ * Dosya Adı: Views/Movie/_EditMovieModal.cshtml
+ * Açıklama: Mevcut bir filmin künye bilgilerini güncelleme, kayıtlı afiş galerisine
+ *           yeni poster ekleme ve arşivden film silme onay modallarını içerir.
+ *@
+
+@using MovieBookArchive.Models
+@{
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>();
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    var userCountry = ViewBag.UserCountry as string ?? "Türkiye (TR)";
+    var movieGenreList = ViewBag.MovieGenreList as string[] ?? Array.Empty<string>();
+}
+
+@* Film Bilgilerini Düzenleme Modalı *@
+<div class="modal fade" id="editMovieModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">Film Bilgilerini Düzenle</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editMovieForm" enctype="multipart/form-data">
+                    <input type="hidden" name="id" id="editMovieId" />
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary">Orijinal Film Adı *</label>
+                            <input type="text" name="originalTitle" id="editMovieOriginalTitle" class="form-control"
+                                   required />
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary">Yerel / Gösterim Adı</label>
+                            <input type="text" name="localTitle" id="editMovieLocalTitle" class="form-control" />
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label small text-secondary">Seri Adı</label>
+                            <input type="text" name="seriesName" id="editMovieSeriesName" list="movieSeriesDatalist"
+                                   class="form-control" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-secondary">Seri No</label>
+                            <input type="number" name="seriesNo" id="editMovieSeriesNo" class="form-control" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-secondary">Yapım Yılı</label>
+                            <input type="number" name="releaseYear" id="editMovieReleaseYear" min="1888" max="2050"
+                                   class="form-control" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small text-secondary">Yapım Türü</label>
+                            <select name="productionType" id="editMovieProductionType" class="form-select">
+                                <option value="">Sinema Filmi</option>
+                                <option value="K">Kısa Film</option>
+                                <option value="T">Televizyon Filmi</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small text-secondary">Mevcut Kayıtlı Afişler</label>
+                            <div id="editExistingPosters"
+                                 class="d-flex flex-wrap gap-2 p-2 rounded border border-secondary border-opacity-25"
+                                 style="background: #121316; min-height: 54px;">
+                                <span class="text-secondary small">Kayıtlı afiş bulunmuyor.</span>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small text-secondary">Yeni Film Posteri Yükle / Güncelle</label>
+                            <input type="file" name="coverFiles" class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                                   multiple />
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small text-secondary mb-1">Ülkeler (Tıklayarak Çoklu Seçin)</label>
+                            <div id="editCountryPills"
+                                 class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                 style="max-height: 115px; overflow-y: auto; background: #121316;">
+                                @foreach (var c in countries)
+                                {
+                                    var val = $"{c.Name} ({c.Code})";
+                                    var id = $"ec_{c.Code}";
+                                    <input type="checkbox" class="btn-check edit-country-check" name="countries" id="@id"
+                                           value="@val" autocomplete="off">
+                                    <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@id"
+                                           style="font-size: 0.76rem;">@val</label>
+                                }
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small text-secondary mb-1">Sinema Türleri (Tıklayarak Çoklu
+                                Seçin)</label>
+                                <div id="editGenrePills"
+                                     class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                     style="background: #121316;">
+                                    @for (int i = 0; i < movieGenreList.Length; i++)
+                                    {
+                                        var g = movieGenreList[i];
+                                        var gid = $"eg_{i}";
+                                        <input type="checkbox" class="btn-check edit-genre-check" name="movieGenres" id="@gid"
+                                               value="@g" autocomplete="off">
+                                        <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@gid"
+                                               style="font-size: 0.76rem;">@g</label>
+                                    }
+                                </div>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Yapım Şirketi</label>
+                                <input type="text" name="productionCompany" id="editMovieProductionCompany"
+                                       class="form-control" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Arşiv Kategorisi</label>
+                                <select name="pageCode" id="editMoviePageCode" class="form-select">
+                                    <option value="AUTO">Otomatik (Ülkeye Göre Yerli / Yabancı)</option>
+                                    <option value="LOCAL">Yerli Yapım (@userCountry)</option>
+                                    <option value="Y">Yabancı Yapım</option>
+                                    <option value="A">Animasyon</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Koleksiyon / Raf Seçimi</label>
+                                <select name="categoryId" id="editMovieCategorySelect" class="form-select">
+                                    <option value="">-- Koleksiyon Yok --</option>
+                                    @foreach (var cat in categories)
+                                    {
+                                        <option value="@cat.Id">@cat.Name</option>
+                                    }
+                                    <option value="-1">+ Yeni Koleksiyon Oluştur...</option>
+                                </select>
+                                <input type="text" name="newCollectionName" id="editMovieNewCollection"
+                                       class="form-control form-control-sm mt-2 d-none"
+                                       placeholder="Yeni koleksiyon adını yazın..." />
+                            </div>
+
+                            <div class="col-md-3">
+                                <label class="form-label small text-secondary">Uyarlama Durumu</label>
+                                <select name="adaptationType" id="editMovieAdaptationType" class="form-select">
+                                    <option value="">Orijinal Senaryo</option>
+                                    <option value="K">Kitap Uyarlaması</option>
+                                    <option value="G">Gerçek Olaydan Uyarlama</option>
+                                    <option value="CS">Çizgi Roman Uyarlaması</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Uyarlanan Kitap Adı</label>
+                                <input type="text" name="adaptedBookTitle" id="editAdaptedBookTitle" class="form-control" />
+                            </div>
+                            <div class="col-md-3">
+                                <label class="form-label small text-secondary">Uyarlanan Kitap Yazarı</label>
+                                <input type="text" name="adaptedBookAuthor" id="editAdaptedBookAuthor"
+                                       class="form-control" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small text-secondary">Kitap Türü</label>
+                                <select name="adaptedBookType" id="editAdaptedBookType" class="form-select">
+                                    <option value="">--</option>
+                                    <option value="R">Roman</option>
+                                    <option value="KH">Kısa Hikaye</option>
+                                    <option value="Ö">Öykü</option>
+                                    <option value="Ç">Çizgi Roman</option>
+                                </select>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnUpdateMovie" class="btn btn-movie-accent">Güncelle</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Film Silme Onay Modalı *@
+    <div class="modal fade" id="deleteMovieModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold text-danger">Filmi Sil</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    <input type="hidden" id="deleteMovieId" />
+                    <strong id="deleteMovieTitle" class="text-white"></strong> adlı filmi kişisel arşivinizden silmek
+                    istediğinize emin misiniz?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" id="btnConfirmDeleteMovie" class="btn btn-danger btn-sm">Evet, Sil</button>
+                </div>
+            </div>
+        </div>
+    </div>

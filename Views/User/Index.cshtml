@@ -1,0 +1,485 @@
+@*
+ * Dosya Adı: Views/User/Index.cshtml
+ * Açıklama: Yalnızca Sistem Yöneticisinin (Admin) erişebildiği kullanıcı ve ekip yönetim panelidir.
+ *           Kayıtlı üyeler (sayfalamalı) ve yönetim ekibini ayrı sekmelerde listeler; rol atama,
+ *           parola sıfırlama, aktif/pasif durumu değiştirme ve hesap silme işlemlerini yönetir.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.User>
+@using MovieBookArchive.Models
+@using System.Security.Claims
+@{
+    ViewData["Title"] = "Kullanıcı ve Rol Yönetimi";
+    var roles = ViewBag.Roles as List<Role> ?? new List<Role>();
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>();
+    var currentUserId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    int activeAdminCount = ViewBag.ActiveAdminCount is int count ? count : 1;
+
+    // Ekip üyeleri (Admin/Editor) ile standart kullanıcılar ayrı sekmeler için ayrıştırılır
+    var staffUsers = Model.Where(u => u.Role.RoleName == "Admin" || u.Role.RoleName == "Editor").ToList();
+    var memberUsers = Model.Where(u => u.Role.RoleName == "Member").ToList();
+
+    string GetTurkishRoleName(string roleName) => roleName switch
+    {
+        "Admin" => "Yönetici",
+        "Editor" => "Editör",
+        "Member" => "Kullanıcı",
+        _ => roleName
+    };
+}
+
+@* Sayfa üst başlığı ve yeni hesap oluşturma butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-people-fill text-warning me-2"></i>Kullanıcı ve Ekip
+            Yönetimi</h3>
+            <p class="text-secondary small mb-0">Yönetim ekibi ile kayıtlı üyeleri ayrı sekmelerde görüntüleyin, arayın ve
+                yetkilendirin</p>
+            </div>
+            <button class="btn btn-warning fw-semibold text-dark" data-bs-toggle="modal" data-bs-target="#createUserModal">
+                <i class="bi bi-person-plus-fill me-1"></i>Yeni Hesap Ekle
+            </button>
+        </div>
+
+        @* Sekme geçişleri ve canlı arama / aktiflik durumu filtresi *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <ul class="nav nav-pills gap-2" id="userRoleTabs" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active fw-semibold btn-sm" id="members-tab" data-bs-toggle="tab"
+                            data-bs-target="#membersPane" type="button" role="tab">
+                        <i class="bi bi-person-lines-fill me-1"></i>Kayıtlı Kullanıcılar (@memberUsers.Count)
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link fw-semibold btn-sm" id="staff-tab" data-bs-toggle="tab" data-bs-target="#staffPane"
+                            type="button" role="tab">
+                        <i class="bi bi-shield-shaded me-1"></i>Yönetim Ekibi (@staffUsers.Count)
+                    </button>
+                </li>
+            </ul>
+
+            <div class="d-flex flex-wrap gap-2">
+                <input type="text" id="userSearchInput" class="form-control form-control-sm" style="min-width: 220px;"
+                       placeholder="Kullanıcı adı veya e-posta ara..." />
+                <select id="userStatusFilter" class="form-select form-select-sm" style="width: auto;">
+                    <option value="">Durum: Tümü</option>
+                    <option value="ACTIVE">Aktif</option>
+                    <option value="PASSIVE">Pasif</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="tab-content">
+            @* Sekme 1: Standart Kullanıcılar Tablosu (10'arlı istemci tarafı sayfalamalı) *@
+            <div class="tab-pane fade show active" id="membersPane" role="tabpanel">
+                <div class="archive-card p-3">
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover align-middle mb-0" id="membersTable">
+                            <thead>
+                                <tr class="text-secondary small">
+                                    <th>#</th>
+                                    <th>Kullanıcı Adı</th>
+                                    <th>E-Posta</th>
+                                    <th>Ülke</th>
+                                    <th>Kayıt Tarihi &amp; Saati</th>
+                                    <th>Rol Ataması</th>
+                                    <th>Durum</th>
+                                    <th class="text-end">İşlemler</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var u in memberUsers)
+                                {
+                                    <tr class="user-row" data-search="@($"{u.Username} {u.Email}".ToLower())"
+                                        data-status="@(u.IsActive == 1 ? "ACTIVE" : "PASSIVE")">
+                                        <td class="text-secondary small">@u.Id</td>
+                                        <td class="fw-semibold text-white">@u.Username</td>
+                                        <td class="text-secondary small">@u.Email</td>
+                                        <td class="small">@(u.Country ?? "Türkiye (TR)")</td>
+                                        <td class="small text-secondary"><i
+                                            class="bi bi-clock me-1"></i>@u.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                            <td style="min-width: 150px;">
+                                                <select
+                                                    class="form-select form-select-sm bg-dark text-white border-secondary select-user-role"
+                                                    data-userid="@u.Id">
+                                                    @foreach (var r in roles)
+                                                    {
+                                                        <option value="@r.Id" selected="@(u.RoleId == r.Id)">@GetTurkishRoleName(r.RoleName)
+                                                        </option>
+                                                    }
+                                                </select>
+                                            </td>
+                                            <td>
+                                                @if (u.IsActive == 1)
+                                                {
+                                                    <span
+                                                    class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Aktif</span>
+                                                }
+                                                else
+                                                {
+                                                    <span
+                                                    class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50">Pasif</span>
+                                                }
+                                            </td>
+                                            <td class="text-end">
+                                                <button type="button" class="btn btn-outline-info btn-sm me-1 btn-open-reset-pwd"
+                                                        data-userid="@u.Id" data-username="@u.Username" title="Parola Sıfırla"><i
+                                                    class="bi bi-key"></i></button>
+                                                    <button type="button" class="btn btn-outline-secondary btn-sm me-1 btn-toggle-user"
+                                                            data-userid="@u.Id" title="Aktif/Pasif"><i
+                                                        class="bi @(u.IsActive == 1 ? "bi-pause-circle" : "bi-play-circle")"></i></button>
+                                                        <button type="button" class="btn btn-outline-danger btn-sm btn-delete-user"
+                                                                data-userid="@u.Id" data-username="@u.Username" title="Kullanıcıyı Sil"><i
+                                                            class="bi bi-trash"></i></button>
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div
+                                        class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top border-secondary border-opacity-25 small text-secondary">
+                                        <span id="memberPageInfo">Toplam @memberUsers.Count kayıt</span>
+                                        <nav>
+                                            <ul class="pagination pagination-sm mb-0" id="memberPagination"></ul>
+                                        </nav>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @* Sekme 2: Yönetim Ekibi Tablosu (Tek aktif yönetici için kendi rolünü düşürme korumalı) *@
+                            <div class="tab-pane fade" id="staffPane" role="tabpanel">
+                                <div class="archive-card p-3">
+                                    <div class="table-responsive">
+                                        <table class="table table-dark table-hover align-middle mb-0" id="staffTable">
+                                            <thead>
+                                                <tr class="text-secondary small">
+                                                    <th>#</th>
+                                                    <th>Ekip Üyesi</th>
+                                                    <th>E-Posta</th>
+                                                    <th>Ülke</th>
+                                                    <th>Kayıt Tarihi &amp; Saati</th>
+                                                    <th>Yetki Rolü</th>
+                                                    <th>Durum</th>
+                                                    <th class="text-end">İşlemler</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var u in staffUsers)
+                                                {
+                                                    bool isSelf = currentUserId == u.Id.ToString();
+                                                    bool lockSelfRole = isSelf && u.Role.RoleName == "Admin" && activeAdminCount <= 1;
+
+                                                    <tr class="user-row" data-search="@($"{u.Username} {u.Email}".ToLower())"
+                                                        data-status="@(u.IsActive == 1 ? "ACTIVE" : "PASSIVE")">
+                                                        <td class="text-secondary small">@u.Id</td>
+                                                        <td class="fw-semibold text-white">
+                                                            @u.Username
+                                                            @if (isSelf)
+                                                            {
+                                                                <span class="badge bg-warning text-dark ms-1" style="font-size: 0.65rem;">Siz</span>
+                                                            }
+                                                        </td>
+                                                        <td class="text-secondary small">@u.Email</td>
+                                                        <td class="small">@(u.Country ?? "Türkiye (TR)")</td>
+                                                        <td class="small text-secondary"><i
+                                                            class="bi bi-clock me-1"></i>@u.CreatedAt.ToString("dd.MM.yyyy HH:mm")</td>
+                                                            <td style="min-width: 165px;">
+                                                                @if (lockSelfRole)
+                                                                {
+                                                                    <select class="form-select form-select-sm bg-dark text-secondary border-secondary"
+                                                                            disabled>
+                                                                        <option selected>Yönetici (Tek Yönetici)</option>
+                                                                    </select>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <select
+                                                                        class="form-select form-select-sm bg-dark text-white border-secondary select-user-role"
+                                                                        data-userid="@u.Id">
+                                                                        @foreach (var r in roles)
+                                                                        {
+                                                                            <option value="@r.Id" selected="@(u.RoleId == r.Id)">@GetTurkishRoleName(r.RoleName)
+                                                                            </option>
+                                                                        }
+                                                                    </select>
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                @if (u.IsActive == 1)
+                                                                {
+                                                                    <span
+                                                                    class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-50">Aktif</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span
+                                                                    class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50">Pasif</span>
+                                                                }
+                                                            </td>
+                                                            <td class="text-end">
+                                                                @if (!isSelf)
+                                                                {
+                                                                    <button type="button" class="btn btn-outline-info btn-sm me-1 btn-open-reset-pwd"
+                                                                            data-userid="@u.Id" data-username="@u.Username" title="Parola Sıfırla"><i
+                                                                        class="bi bi-key"></i></button>
+                                                                        <button type="button" class="btn btn-outline-secondary btn-sm me-1 btn-toggle-user"
+                                                                                data-userid="@u.Id" title="Aktif/Pasif"><i
+                                                                            class="bi @(u.IsActive == 1 ? "bi-pause-circle" : "bi-play-circle")"></i></button>
+                                                                            <button type="button" class="btn btn-outline-danger btn-sm btn-delete-user"
+                                                                                    data-userid="@u.Id" data-username="@u.Username"
+                                                                                    title="Hesabı ve Referans Eklemelerini Sil"><i class="bi bi-trash"></i></button>
+                                                                        }
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @* Yeni Kullanıcı / Ekip Üyesi Ekleme Modal Penceresi *@
+                                    <div class="modal fade" id="createUserModal" tabindex="-1">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title fw-bold"><i class="bi bi-person-plus text-warning me-2"></i>Yeni Hesap Oluştur
+                                                    </h5>
+                                                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <form id="createUserForm">
+                                                        <div class="mb-3">
+                                                            <label class="form-label small text-secondary">Kullanıcı Adı *</label>
+                                                            <input type="text" name="username" id="newUsername" class="form-control" required />
+                                                        </div>
+                                                        <div class="mb-3">
+                                                            <label class="form-label small text-secondary">E-Posta Adresi *</label>
+                                                            <input type="email" name="email" id="newEmail" class="form-control" required />
+                                                        </div>
+                                                        <div class="row g-2 mb-3">
+                                                            <div class="col-md-6">
+                                                                <label class="form-label small text-secondary">Kullanıcı Rolü *</label>
+                                                                <select name="roleId" class="form-select">
+                                                                    @foreach (var r in roles)
+                                                                    {
+                                                                        <option value="@r.Id">@GetTurkishRoleName(r.RoleName)</option>
+                                                                    }
+                                                                </select>
+                                                            </div>
+                                                            <div class="col-md-6">
+                                                                <label class="form-label small text-secondary">Profil Ülkesi</label>
+                                                                <select name="country" class="form-select">
+                                                                    @foreach (var c in countries)
+                                                                    {
+                                                                        var val = $"{c.Name} ({c.Code})";
+                                                                        <option value="@val" selected="@(c.Code == "TR")">@val</option>
+                                                                    }
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                        <div class="mb-2">
+                                                            <label class="form-label small text-secondary">Başlangıç Parolası *</label>
+                                                            <div class="input-group">
+                                                                <input type="password" name="password" id="newPassword" class="form-control" required />
+                                                                <button type="button" class="btn btn-outline-secondary toggle-user-pwd"
+                                                                        data-target="#newPassword"><i class="bi bi-eye"></i></button>
+                                                            </div>
+                                                            <small class="text-secondary d-block mt-1" style="font-size: 0.72rem;">En az 8 karakter,
+                                                                büyük/küçük harf, rakam ve özel karakter içermelidir.</small>
+                                                            </div>
+                                                        </form>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                                                        <button type="button" id="btnCreateUser" class="btn btn-warning fw-semibold text-dark">Oluştur</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        @* Parola Sıfırlama Modal Penceresi *@
+                                        <div class="modal fade" id="resetPasswordModal" tabindex="-1">
+                                            <div class="modal-dialog modal-sm">
+                                                <div class="modal-content">
+                                                    <div class="modal-header">
+                                                        <h6 class="modal-title fw-bold text-info"><i class="bi bi-key me-1"></i>Parola Sıfırla</h6>
+                                                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                    </div>
+                                                    <div class="modal-body small">
+                                                        <input type="hidden" id="resetPwdUserId" />
+                                                        <p class="text-secondary mb-2"><strong id="resetPwdUserName" class="text-white"></strong> için yeni
+                                                            parola belirleyin:</p>
+                                                            <div class="input-group input-group-sm mb-2">
+                                                                <input type="password" id="resetPwdValue" class="form-control" placeholder="Yeni güçlü parola" />
+                                                                <button type="button" class="btn btn-outline-secondary toggle-user-pwd"
+                                                                        data-target="#resetPwdValue"><i class="bi bi-eye"></i></button>
+                                                            </div>
+                                                            <span class="text-secondary" style="font-size: 0.7rem;">En az 8 karakter, büyük/küçük harf, rakam ve
+                                                                özel karakter.</span>
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">İptal</button>
+                                                                <button type="button" id="btnConfirmResetPwd"
+                                                                        class="btn btn-info btn-sm fw-semibold text-dark">Kaydet</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @* Hesap Silme Onay Modal Penceresi *@
+                                                <div class="modal fade" id="deleteUserModal" tabindex="-1">
+                                                    <div class="modal-dialog modal-sm">
+                                                        <div class="modal-content">
+                                                            <div class="modal-header">
+                                                                <h6 class="modal-title fw-bold text-danger">Hesabı Sil</h6>
+                                                                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                                                            </div>
+                                                            <div class="modal-body small">
+                                                                <input type="hidden" id="deleteUserId" />
+                                                                <strong id="deleteUserName" class="text-white"></strong> adlı hesabı, kişisel arşivini ve referans
+                                                                havuzuna eklediği kayıtları kalıcı olarak silmek istediğinize emin misiniz?
+                                                            </div>
+                                                            <div class="modal-footer">
+                                                                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                                                                <button type="button" id="btnConfirmDeleteUser" class="btn btn-danger btn-sm">Evet, Sil</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @section Scripts {
+                                                    <style>
+                                                        #userRoleTabs .nav-link {
+                                                            color: #b0b7c3;
+                                                            background: #181a20;
+                                                            border: 1px solid #2b2e36;
+                                                        }
+
+                                                        #userRoleTabs .nav-link.active {
+                                                            background: #ffc107;
+                                                            color: #121316;
+                                                            border-color: #ffc107;
+                                                        }
+                                                    </style>
+                                                    <script>
+                                                        // İstemci tarafı arama, durum filtreleme, sayfalama ve AJAX kullanıcı yönetimi işlemleri
+                                                        $(function () {
+                                                            const pageSize = 10;
+                                                            let currentMemberPage = 1;
+
+                                                            function renderMemberTable() {
+                                                                const q = $('#userSearchInput').val().toLowerCase().trim();
+                                                                const status = $('#userStatusFilter').val();
+
+                                                                const $allRows = $('#membersTable tbody tr.user-row');
+                                                                const matched = [];
+
+                                                                $allRows.each(function () {
+                                                                    const matchText = $(this).data('search').includes(q);
+                                                                    const matchStatus = !status || $(this).data('status') === status;
+                                                                    if (matchText && matchStatus) matched.push(this);
+                                                                    $(this).hide();
+                                                                });
+
+                                                                const total = matched.length;
+                                                                const totalPages = Math.max(1, Math.ceil(total / pageSize));
+                                                                if (currentMemberPage > totalPages) currentMemberPage = totalPages;
+
+                                                                const start = (currentMemberPage - 1) * pageSize;
+                                                                matched.slice(start, start + pageSize).forEach(row => $(row).show());
+
+                                                                $('#memberPageInfo').text(`Toplam ${total} kullanıcı (Sayfa ${currentMemberPage} / ${totalPages})`);
+
+                                                                const $pag = $('#memberPagination').empty();
+                                                                if (totalPages > 1) {
+                                                                    for (let p = 1; p <= totalPages; p++) {
+                                                                        const activeClass = p === currentMemberPage ? 'active' : '';
+                                                                        $pag.append(`<li class="page-item ${activeClass}"><button type="button" class="page-link bg-dark text-white border-secondary member-page-btn" data-page="${p}">${p}</button></li>`);
+                                                                    }
+                                                                }
+
+                                                                $('#staffTable tbody tr.user-row').each(function () {
+                                                                    const matchText = $(this).data('search').includes(q);
+                                                                    const matchStatus = !status || $(this).data('status') === status;
+                                                                    $(this).toggle(matchText && matchStatus);
+                                                                });
+                                                            }
+
+                                                            $(document).on('click', '.member-page-btn', function () {
+                                                                currentMemberPage = parseInt($(this).data('page'));
+                                                                renderMemberTable();
+                                                            });
+
+                                                            $('#userSearchInput, #userStatusFilter').on('input change', function () {
+                                                                currentMemberPage = 1;
+                                                                renderMemberTable();
+                                                            });
+
+                                                            renderMemberTable();
+
+                                                            $('.toggle-user-pwd').click(function () {
+                                                                const input = $($(this).data('target'));
+                                                                const icon = $(this).find('i');
+                                                                if (input.attr('type') === 'password') {
+                                                                    input.attr('type', 'text');
+                                                                    icon.removeClass('bi-eye').addClass('bi-eye-slash');
+                                                                } else {
+                                                                    input.attr('type', 'password');
+                                                                    icon.removeClass('bi-eye-slash').addClass('bi-eye');
+                                                                }
+                                                            });
+
+                                                            $('#btnCreateUser').click(function () {
+                                                                $.post('/User/Create', $('#createUserForm').serialize(), function (res) {
+                                                                    showToast(res.message, res.success);
+                                                                    if (res.success) setTimeout(() => location.reload(), 650);
+                                                                });
+                                                            });
+
+                                                            $('.select-user-role').change(function () {
+                                                                $.post('/User/ChangeRole', { userId: $(this).data('userid'), roleId: $(this).val() }, function (res) {
+                                                                    showToast(res.message, res.success);
+                                                                    if (res.success) setTimeout(() => location.reload(), 650);
+                                                                });
+                                                            });
+
+                                                            $('.btn-open-reset-pwd').click(function () {
+                                                                $('#resetPwdUserId').val($(this).data('userid'));
+                                                                $('#resetPwdUserName').text($(this).data('username'));
+                                                                $('#resetPwdValue').val('');
+                                                                new bootstrap.Modal('#resetPasswordModal').show();
+                                                            });
+
+                                                            $('#btnConfirmResetPwd').click(function () {
+                                                                $.post('/User/ResetPassword', { userId: $('#resetPwdUserId').val(), newPassword: $('#resetPwdValue').val() }, function (res) {
+                                                                    showToast(res.message, res.success);
+                                                                    if (res.success) setTimeout(() => location.reload(), 650);
+                                                                });
+                                                            });
+
+                                                            $('.btn-toggle-user').click(function () {
+                                                                $.post('/User/ToggleActive', { userId: $(this).data('userid') }, function (res) {
+                                                                    showToast(res.message, res.success);
+                                                                    if (res.success) setTimeout(() => location.reload(), 550);
+                                                                });
+                                                            });
+
+                                                            $('.btn-delete-user').click(function () {
+                                                                $('#deleteUserId').val($(this).data('userid'));
+                                                                $('#deleteUserName').text($(this).data('username'));
+                                                                new bootstrap.Modal('#deleteUserModal').show();
+                                                            });
+
+                                                            $('#btnConfirmDeleteUser').click(function () {
+                                                                $.post('/User/Delete', { userId: $('#deleteUserId').val() }, function (res) {
+                                                                    showToast(res.message, res.success);
+                                                                    if (res.success) setTimeout(() => location.reload(), 600);
+                                                                });
+                                                            });
+                                                        });
+                                                    </script>
+                                                }

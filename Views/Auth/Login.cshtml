@@ -1,0 +1,63 @@
+@*
+ * Dosya Adı: Views/Auth/Login.cshtml
+ * Açıklama: Kayıtlı kullanıcıların kullanıcı adı veya e-posta ve parolaları ile
+ *           oturum açmalarını sağlayan kimlik doğrulama ekranıdır.
+ *@
+
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="container flex-grow-1 d-flex align-items-center justify-content-center py-5">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+        <div class="archive-card p-4 p-md-5 shadow-lg">
+            <div class="text-center mb-4">
+                <a asp-controller="Home" asp-action="Index" class="d-inline-block text-decoration-none">
+                    <img src="~/images/otium-logo.png" alt="Otium"
+                         style="height: 62px; width: auto; object-fit: contain;" />
+                </a>
+            </div>
+
+            @if (TempData["SuccessMessage"] != null)
+            {
+                <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+            }
+
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger py-2 small">@ViewBag.Error</div>
+            }
+
+            @* Oturum açma formu ve geri dönüş adresi (returnUrl) *@
+            <form asp-controller="Auth" asp-action="Login" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+
+                <div class="mb-3">
+                    <label class="form-label small text-secondary fw-semibold">Kullanıcı Adı veya E-Posta</label>
+                    <input type="text" name="usernameOrEmail" class="form-control form-control-lg fs-6" required
+                           autofocus />
+                </div>
+
+                <div class="mb-4">
+                    <label class="form-label small text-secondary fw-semibold">Parola</label>
+                    <input type="password" name="password" class="form-control form-control-lg fs-6"
+                           placeholder="••••••••" required />
+                </div>
+
+                <button type="submit" class="btn w-100 py-2 mb-3 fw-bold"
+                        style="background-color: var(--book-accent); color: #161224; font-size: 1rem;">
+                    <i class="bi bi-box-arrow-in-right me-1"></i>Giriş Yap
+                </button>
+            </form>
+
+            <div class="text-center border-top pt-3">
+                <span class="text-secondary small">Hesabın yok mu?</span>
+                <a asp-controller="Auth" asp-action="Register"
+                   class="fw-semibold small ms-1 text-book-accent text-decoration-none">
+                    Kayıt Ol
+                </a>
+            </div>
+        </div>
+    </div>
+</div>

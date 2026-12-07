@@ -1,0 +1,277 @@
+@*
+- Dosya Adı: Views/ReferenceBook/Index.cshtml
+- Açıklama: Ortak kitap öneri havuzunu yöneten ve üyelerin kütüphanelerine eklediği
+-           baskı bilgilerini (kişisel puan ve notlar gizli tutularak) ortak havuza
+-           aktarmayı veya eksik kapakları kopyalamayı sağlayan yönetim görünümüdür.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.ReferenceBook>
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Kitap Öneri Havuzu";
+
+    // Üye katkıları ve otomatik tamamlama listeleri
+    var userContributions = ViewBag.UserContributions as List<Book> ?? new List<Book>();
+    var existingSeries = ViewBag.ExistingSeries as List<string> ?? new List<string>();
+    var availablePublishers = ViewBag.AvailablePublishers as List<string> ?? new List<string>();
+
+    // Aktif filtre ve arama parametreleri
+    var selectedFilter = ViewBag.SelectedFilter as string;
+    var selectedAudience = ViewBag.SelectedAudience as string;
+    var selectedGenre = ViewBag.SelectedGenre as string;
+    var selectedPublisher = ViewBag.SelectedPublisher as string;
+    var selectedCoverStatus = ViewBag.SelectedCoverStatus as string;
+    var searchQuery = ViewBag.SearchQuery as string;
+
+    // Kısmi görünüme (Modal) aktarılan kitap türleri
+    var bookGenreList = new[]
+    {
+        "Roman", "Çizgi Roman", "Psikoloji", "Hikaye", "Bilim", "Felsefe",
+        "Eğitim", "Biyografi", "Tarih", "Fantastik", "Bilim Kurgu", "Polisiye",
+        "Kişisel Gelişim", "Klasik", "Şiir", "Deneme", "Manga", "Sanat"
+    };
+    ViewBag.BookGenreList = bookGenreList;
+}
+
+@* Üst başlık ve öneri havuzuna yeni kitap ekleme butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-journals text-info-accent me-2"></i>Kitap Öneri Havuzu
+            Yönetimi</h3>
+            <p class="text-secondary small mb-0">Baskı, yayınevi ve çevirmen detaylarıyla ortak kitap öneri havuzunu yönetin
+            </p>
+        </div>
+        <button class="btn btn-info-accent" data-bs-toggle="modal" data-bs-target="#createRefBookModal">
+            <i class="bi bi-plus-lg me-1"></i>Öneri Havuzuna Kitap Ekle
+        </button>
+    </div>
+
+    @* Öneri Havuzu ve Kullanıcı Katkıları sekmeleri *@
+    <ul class="nav nav-pills nav-pills-pool gap-2 mb-3" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fw-semibold btn-sm" data-bs-toggle="tab" data-bs-target="#refBookPoolPane"
+                    type="button">
+                <i class="bi bi-database-check me-1"></i>Öneri Havuzu (@Model.Count())
+            </button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fw-semibold btn-sm" data-bs-toggle="tab" data-bs-target="#userBookContribPane"
+                    type="button">
+                <i class="bi bi-people me-1"></i>Kullanıcı Katkıları (@userContributions.Count)
+            </button>
+        </li>
+    </ul>
+
+    <div class="tab-content">
+        @* 1. Sekme: Ortak Öneri Havuzu Listesi ve Filtreler *@
+        <div class="tab-pane fade show active" id="refBookPoolPane">
+            <div class="d-flex flex-wrap gap-2 mb-3">
+                <a asp-action="Index"
+                   class="btn btn-sm @(string.IsNullOrEmpty(selectedFilter) && string.IsNullOrEmpty(selectedAudience) ? "btn-info-accent" : "btn-outline-secondary text-white")">Tümü</a>
+                <a asp-action="Index" asp-route-filter="MINE"
+                   class="btn btn-sm @(selectedFilter == "MINE" ? "btn-info-accent" : "btn-outline-secondary text-white")">Benim
+                    Eklediklerim</a>
+                    <a asp-action="Index" asp-route-audience="Y"
+                       class="btn btn-sm @(selectedAudience == "Y" ? "btn-info-accent" : "btn-outline-secondary text-white")">Genel
+                        Okur (Y)</a>
+                        <a asp-action="Index" asp-route-audience="G"
+                           class="btn btn-sm @(selectedAudience == "G" ? "btn-info-accent" : "btn-outline-secondary text-white")">Gençlik
+                            (G)</a>
+                            <a asp-action="Index" asp-route-audience="Ç"
+                               class="btn btn-sm @(selectedAudience == "Ç" ? "btn-info-accent" : "btn-outline-secondary text-white")">Çocuk
+                                (Ç)</a>
+                            </div>
+
+                            <form method="get" asp-action="Index" class="archive-card p-2 mb-4">
+                                <div class="row g-2 align-items-center">
+                                    <div class="col-md-3">
+                                        <input type="text" name="search" value="@searchQuery" class="form-control form-control-sm"
+                                               placeholder="Öneri havuzunda kitap ara..." />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <select name="coverStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                                            <option value="">Kapak Durumu: Tümü</option>
+                                            <option value="MISSING" selected="@(selectedCoverStatus == "MISSING")">Kapağı Eksik Olanlar
+                                            </option>
+                                            <option value="HAS_COVER" selected="@(selectedCoverStatus == "HAS_COVER")">Kapaklı Olanlar
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <select name="genre" class="form-select form-select-sm" onchange="this.form.submit()">
+                                            <option value="">Tür: Tümü</option>
+                                            @foreach (var g in bookGenreList)
+                                            {
+                                                <option value="@g" selected="@(selectedGenre == g)">@g</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <select name="publisher" class="form-select form-select-sm" onchange="this.form.submit()">
+                                            <option value="">Yayınevi: Tümü</option>
+                                            @foreach (var p in availablePublishers)
+                                            {
+                                                <option value="@p" selected="@(selectedPublisher == p)">@p</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-2 d-flex gap-1">
+                                        <button type="submit" class="btn btn-info-accent btn-sm flex-grow-1">Filtrele</button>
+                                        <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-white"><i
+                                            class="bi bi-x-lg"></i></a>
+                                        </div>
+                                    </div>
+                                </form>
+
+                                <div class="archive-card p-3">
+                                    <div class="table-responsive">
+                                        <table id="refBooksTable" class="table table-dark table-hover align-middle mb-0">
+                                            <thead>
+                                                <tr class="text-secondary small">
+                                                    <th style="width: 56px;">Kapak</th>
+                                                    <th>Kitap Adı / Özgün Adı</th>
+                                                    <th>Yazar</th>
+                                                    <th>Yayınevi / Baskı</th>
+                                                    <th>Çevirmen</th>
+                                                    <th>Sayfa</th>
+                                                    <th class="text-end">İşlemler</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                @foreach (var r in Model)
+                                                {
+                                                    <tr>
+                                                        <td>
+                                                            @if (!string.IsNullOrEmpty(r.CoverImage))
+                                                            {
+                                                                <img src="@r.CoverImage" alt="@r.LocalTitle" class="rounded object-fit-cover"
+                                                                     style="width: 40px; height: 58px;" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <span class="badge bg-danger bg-opacity-25 text-danger"
+                                                                      style="font-size: 0.65rem;">Eksik</span>
+                                                            }
+                                                        </td>
+                                                        <td class="fw-semibold text-white">
+                                                            @r.LocalTitle
+                                                            @if (!string.IsNullOrEmpty(r.OriginalTitle))
+                                                            {
+                                                                <span class="text-secondary small d-block">@r.OriginalTitle</span>
+                                                            }
+                                                        </td>
+                                                        <td class="small text-info-accent">@(r.AuthorName ?? "-")</td>
+                                                        <td class="small text-secondary">@(r.Publisher ?? "-") @(string.IsNullOrEmpty(r.EditionInfo)
+                                                                                            ? "" : $"• {r.EditionInfo}")</td>
+                                                            <td class="small text-secondary">@(r.Translator ?? "-")</td>
+                                                            <td class="small">@(r.PageCount?.ToString() ?? "-")</td>
+                                                            <td class="text-end">
+                                                                <button class="btn btn-info-accent btn-sm btn-edit-ref-book" data-id="@r.Id"
+                                                                        data-targetaudience="@r.TargetAudience" data-seriesno="@r.SeriesNo"
+                                                                        data-bookgenre="@r.BookGenre" data-authorname="@r.AuthorName"
+                                                                        data-localtitle="@r.LocalTitle" data-originaltitle="@r.OriginalTitle"
+                                                                        data-seriesname="@r.SeriesName" data-publisher="@r.Publisher"
+                                                                        data-editioninfo="@r.EditionInfo" data-pagecount="@r.PageCount"
+                                                                        data-translator="@r.Translator" data-editorname="@r.EditorName"
+                                                                        data-illustrator="@r.Illustrator" data-language="@r.Language">
+                                                                    <i class="bi bi-pencil"></i>
+                                                                </button>
+                                                                <button class="btn btn-outline-danger btn-sm btn-delete-ref-book" data-id="@r.Id"
+                                                                        data-title="@r.LocalTitle">
+                                                                    <i class="bi bi-trash"></i>
+                                                                </button>
+                                                            </td>
+                                                        </tr>
+                                                    }
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <div id="refBooksPagination"></div>
+                                    </div>
+                                </div>
+
+                                @* 2. Sekme: Üyelerin Eklediği Kitap Baskıları ve Havuza Aktarım İşlemleri *@
+                                <div class="tab-pane fade" id="userBookContribPane">
+                                    <div class="archive-card p-3">
+                                        <div class="alert alert-dark border-secondary small text-secondary mb-3">
+                                            <i class="bi bi-shield-lock text-info-accent me-1"></i>Üyelerin okuma durumu, puanları ve kişisel kitap
+                                            notları gizlenmiştir. Yalnızca baskı bilgilerini öneri havuzuna aktarabilirsiniz.
+                                        </div>
+                                        <div class="table-responsive">
+                                            <table id="userContribBooksTable" class="table table-dark table-hover align-middle mb-0">
+                                                <thead>
+                                                    <tr class="text-secondary small">
+                                                        <th style="width: 56px;">Kapak</th>
+                                                        <th>Ekleyen</th>
+                                                        <th>Kitap Adı</th>
+                                                        <th>Yazar</th>
+                                                        <th>Yayınevi</th>
+                                                        <th>Sayfa</th>
+                                                        <th class="text-end">Havuz İşlemi</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    @foreach (var ub in userContributions)
+                                                    {
+                                                        var uCover = ub.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ??
+                                                    ub.CoverImage;
+                                                        var matchedRef = Model.FirstOrDefault(r => r.LocalTitle.Equals(ub.Title,
+                                                    StringComparison.OrdinalIgnoreCase) && (r.Publisher ?? "") == (ub.Publisher ?? ""));
+
+                                                        <tr>
+                                                            <td>
+                                                                @if (!string.IsNullOrEmpty(uCover))
+                                                                {
+                                                                    <img src="@uCover" alt="@ub.Title" class="rounded object-fit-cover"
+                                                                         style="width: 40px; height: 58px;" />
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span class="badge bg-secondary bg-opacity-25 text-secondary"
+                                                                          style="font-size: 0.65rem;">Yok</span>
+                                                                }
+                                                            </td>
+                                                            <td class="small text-info-accent fw-semibold">@(ub.CreatedByUser?.Username ?? "-")</td>
+                                                            <td class="fw-semibold text-white">
+                                                                @ub.Title
+                                                                @if (matchedRef != null)
+                                                                {
+                                                                    <span class="badge bg-book-accent-soft ms-1" style="font-size: 0.65rem;">Havuzda
+                                                                        Var</span>
+                                                                    }
+                                                                </td>
+                                                                <td class="small text-secondary">@(ub.AuthorName ?? "-")</td>
+                                                                <td class="small text-secondary">@(ub.Publisher ?? "-")</td>
+                                                                <td class="small">@(ub.PageCount?.ToString() ?? "-")</td>
+                                                                <td class="text-end">
+                                                                    @if (matchedRef == null)
+                                                                    {
+                                                                        <button type="button" class="btn btn-info-accent btn-sm btn-import-user-book"
+                                                                                data-id="@ub.Id">
+                                                                            <i class="bi bi-box-arrow-in-down me-1"></i>Öneri Havuzuna Aktar
+                                                                        </button>
+                                                                    }
+                                                                    else if (!string.IsNullOrEmpty(uCover))
+                                                                    {
+                                                                        <button type="button"
+                                                                                class="btn btn-outline-info-accent btn-sm btn-copy-user-book-cover"
+                                                                                data-userbookid="@ub.Id" data-refbookid="@matchedRef.Id">
+                                                                            <i class="bi bi-image me-1"></i>Kapağı Havuza Kopyala
+                                                                        </button>
+                                                                    }
+                                                                </td>
+                                                            </tr>
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                            <div id="userContribBooksPagination"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <partial name="_RefBookModals" />
+
+                                @section Scripts {
+                                    <script src="~/js/reference-book.js" asp-append-version="true"></script>
+                                }

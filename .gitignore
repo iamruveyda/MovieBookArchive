@@ -1,0 +1,30 @@
+# .NET derleme çıktıları ve geliştirme ortamı önbellek dosyaları
+bin/
+obj/
+out/
+.vs/
+.vscode/
+*.user
+*.suo
+*.cache
+*.log
+*.tmp
+
+# Veritabanı çalışırken oluşan geçici günlük ve yedek dosyaları
+*.db-wal
+*.db-shm
+*.db-journal
+*.db.bak
+
+# Depo dışında tutulacak yerel rapor taslakları, arşiv ve geçici liste dosyaları
+report/
+*.pdf
+*.zip
+*.rar
+*.docx
+*.xlsx
+
+# İşletim sistemi tarafından otomatik oluşturulan gizli dosyalar
+.DS_Store
+Thumbs.db
+desktop.ini

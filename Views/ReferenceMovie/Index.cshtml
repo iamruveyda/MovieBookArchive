@@ -1,0 +1,301 @@
+@*
+- Dosya Adı: Views/ReferenceMovie/Index.cshtml
+- Açıklama: Ortak film öneri havuzunu yöneten ve üyelerin kütüphanelerine eklediği
+-           katalog kayıtlarını (kişisel puan ve notlar gizli tutularak) ortak havuza
+-           aktarmayı veya eksik afişleri kopyalamayı sağlayan yönetim görünümüdür.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.ReferenceMovie>
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Film Öneri Havuzu";
+
+    // Üye katkıları ve otomatik tamamlama listeleri
+    var existingSeries = ViewBag.ExistingSeries as List<string> ?? new List<string>();
+    var availableYears = ViewBag.AvailableYears as List<int> ?? new List<int>();
+    var userContributions = ViewBag.UserContributions as List<Movie> ?? new List<Movie>();
+    var userCountry = ViewBag.UserCountry as string ?? "Türkiye (TR)";
+
+    // Aktif filtre ve arama parametreleri
+    var selectedFilter = ViewBag.SelectedFilter as string;
+    var selectedGenre = ViewBag.SelectedGenre as string;
+    int? selectedYear = ViewBag.SelectedYear as int?;
+    var selectedPosterStatus = ViewBag.SelectedPosterStatus as string;
+    var searchQuery = ViewBag.SearchQuery as string;
+
+    // Kısmi görünüme (Modal) aktarılan sinema türleri
+    var movieGenreList = new[]
+    {
+        "Komedi", "Korku", "Fantastik", "Animasyon", "Aksiyon", "Romantik",
+        "Macera", "Gerilim", "Dram", "Suç", "Süper Kahraman", "Gizem",
+        "Bilim Kurgu", "Müzik", "Savaş", "Biyografi", "Gençlik", "Müzikal",
+        "Spor", "Tarih", "Aile", "Belgesel"
+    };
+    ViewBag.MovieGenreList = movieGenreList;
+}
+
+@* Üst başlık ve öneri havuzuna yeni film ekleme butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1">
+            <i class="bi bi-collection-play text-info-accent me-2"></i>Film Öneri Havuzu Yönetimi
+        </h3>
+        <p class="text-secondary small mb-0">
+            Kullanıcılara sunulan ortak film öneri havuzunu düzenleyin veya kullanıcı katkılarından seçerek havuza
+            aktarın
+        </p>
+    </div>
+    <button class="btn btn-info-accent" data-bs-toggle="modal" data-bs-target="#createRefMovieModal">
+        <i class="bi bi-plus-lg me-1"></i>Öneri Havuzuna Film Ekle
+    </button>
+</div>
+
+@* Film Öneri Havuzu ve Kullanıcı Katkıları Sekmeleri *@
+<ul class="nav nav-pills nav-pills-pool gap-2 mb-3" role="tablist">
+    <li class="nav-item">
+        <button class="nav-link active fw-semibold btn-sm" data-bs-toggle="tab" data-bs-target="#refPoolPane"
+                type="button">
+            <i class="bi bi-database-check me-1"></i>Öneri Havuzu (@Model.Count())
+        </button>
+    </li>
+    <li class="nav-item">
+        <button class="nav-link fw-semibold btn-sm" data-bs-toggle="tab" data-bs-target="#userContribPane"
+                type="button">
+            <i class="bi bi-people me-1"></i>Kullanıcı Katkıları (@userContributions.Count)
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+    @* Sekme 1: Ortak Film Öneri Havuzu Listesi ve Filtreler *@
+    <div class="tab-pane fade show active" id="refPoolPane">
+        <div class="d-flex flex-wrap gap-2 mb-3">
+            <a asp-action="Index" asp-route-genre="@selectedGenre" asp-route-year="@selectedYear"
+               asp-route-posterStatus="@selectedPosterStatus" asp-route-search="@searchQuery"
+               class="btn btn-sm @(string.IsNullOrEmpty(selectedFilter) ? "btn-info-accent" : "btn-outline-secondary text-white")">
+                Tümü
+            </a>
+            <a asp-action="Index" asp-route-filter="MINE" asp-route-genre="@selectedGenre"
+               asp-route-year="@selectedYear" asp-route-posterStatus="@selectedPosterStatus"
+               asp-route-search="@searchQuery"
+               class="btn btn-sm @(selectedFilter == "MINE" ? "btn-info-accent" : "btn-outline-secondary text-white")">
+                Benim Eklediklerim
+            </a>
+            <a asp-action="Index" asp-route-filter="ANIMATION" asp-route-genre="@selectedGenre"
+               asp-route-year="@selectedYear" asp-route-posterStatus="@selectedPosterStatus"
+               asp-route-search="@searchQuery"
+               class="btn btn-sm @(selectedFilter == "ANIMATION" ? "badge-code-A" : "btn-outline-secondary text-white")">
+                Animasyon
+            </a>
+            <a asp-action="Index" asp-route-filter="LOCAL" asp-route-genre="@selectedGenre"
+               asp-route-year="@selectedYear" asp-route-posterStatus="@selectedPosterStatus"
+               asp-route-search="@searchQuery"
+               class="btn btn-sm @(selectedFilter == "LOCAL" ? "btn-info-accent" : "btn-outline-secondary text-white")">
+                Yerli (@userCountry)
+            </a>
+            <a asp-action="Index" asp-route-filter="FOREIGN" asp-route-genre="@selectedGenre"
+               asp-route-year="@selectedYear" asp-route-posterStatus="@selectedPosterStatus"
+               asp-route-search="@searchQuery"
+               class="btn btn-sm @(selectedFilter == "FOREIGN" ? "btn-info-accent" : "btn-outline-secondary text-white")">
+                Yabancı
+            </a>
+        </div>
+
+        <form method="get" asp-action="Index" class="archive-card p-2 mb-4">
+            <input type="hidden" name="filter" value="@selectedFilter" />
+            <div class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <input type="text" name="search" value="@searchQuery" class="form-control form-control-sm"
+                           placeholder="Öneri havuzunda film ara..." />
+                </div>
+                <div class="col-md-3">
+                    <select name="posterStatus" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Afiş Durumu: Tümü</option>
+                        <option value="MISSING" selected="@(selectedPosterStatus == "MISSING")">Afişi Eksik Olanlar
+                        </option>
+                        <option value="HAS_POSTER" selected="@(selectedPosterStatus == "HAS_POSTER")">Afişli Olanlar
+                        </option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="genre" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Tür: Tümü</option>
+                        @foreach (var g in movieGenreList)
+                        {
+                            <option value="@g" selected="@(selectedGenre == g)">@g</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <select name="year" class="form-select form-select-sm" onchange="this.form.submit()">
+                        <option value="">Yıl: Tümü</option>
+                        @foreach (var y in availableYears)
+                        {
+                            <option value="@y" selected="@(selectedYear == y)">@y</option>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-1">
+                    <button type="submit" class="btn btn-info-accent btn-sm flex-grow-1">Filtrele</button>
+                    <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-white">
+                        <i class="bi bi-x-lg"></i>
+                    </a>
+                </div>
+            </div>
+        </form>
+
+        <div class="archive-card p-3">
+            <div class="table-responsive">
+                <table id="refMoviesTable" class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th style="width: 56px;">Afiş</th>
+                            <th>Orijinal Adı</th>
+                            <th>Yerel Adı</th>
+                            <th>Yıl</th>
+                            <th>Türler</th>
+                            <th>Ülke</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var r in Model)
+                        {
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(r.CoverImage))
+                                    {
+                                        <img src="@r.CoverImage" alt="@r.OriginalTitle" class="rounded object-fit-cover"
+                                             style="width: 40px; height: 58px;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-25 text-danger"
+                                              style="font-size: 0.65rem;">Eksik</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold text-white">
+                                    @r.OriginalTitle
+                                    @if (!string.IsNullOrEmpty(r.SeriesName))
+                                    {
+                                        <span class="text-secondary small d-block">
+                                            @r.SeriesName @(r.SeriesNo.HasValue ? $"#{r.SeriesNo}" : "")
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-secondary small">@(r.LocalTitle ?? "-")</td>
+                                <td class="small">@(r.ReleaseYear?.ToString() ?? "-")</td>
+                                <td class="small text-secondary">@(r.MovieGenre ?? "-")</td>
+                                <td class="small">@(r.Country ?? "-")</td>
+                                <td class="text-end">
+                                    <button class="btn btn-info-accent btn-sm btn-edit-ref-movie" data-id="@r.Id"
+                                            data-pagecode="@r.PageCode" data-seriesno="@r.SeriesNo"
+                                            data-releaseyear="@r.ReleaseYear" data-originaltitle="@r.OriginalTitle"
+                                            data-localtitle="@r.LocalTitle" data-seriesname="@r.SeriesName"
+                                            data-productioncompany="@r.ProductionCompany" data-moviegenre="@r.MovieGenre"
+                                            data-country="@r.Country" data-productiontype="@r.ProductionType"
+                                            data-adaptationtype="@r.AdaptationType" data-adaptedbooktitle="@r.AdaptedBookTitle"
+                                            data-adaptedbooktype="@r.AdaptedBookType"
+                                            data-adaptedbookauthor="@r.AdaptedBookAuthor" data-coverimage="@r.CoverImage">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                    <button class="btn btn-outline-danger btn-sm btn-delete-ref-movie" data-id="@r.Id"
+                                            data-title="@r.OriginalTitle">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div id="refMoviesPagination"></div>
+        </div>
+    </div>
+
+    @* Sekme 2: Kullanıcıların Eklediği Filmler (Ajanda Notları ve Puanlar Gizli) *@
+    <div class="tab-pane fade" id="userContribPane">
+        <div class="archive-card p-3">
+            <div class="alert alert-dark border-secondary small text-secondary mb-3">
+                <i class="bi bi-shield-lock text-info-accent me-1"></i>Kullanıcı gizliliği gereği üyelerin kişisel
+                puanları, izleme durumları ve ajanda notları gizlenmiştir. Yalnızca katalog bilgilerini bağımsız kopya
+                olarak öneri havuzuna aktarabilirsiniz.
+            </div>
+            <div class="table-responsive">
+                <table id="userContribMoviesTable" class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th style="width: 56px;">Afiş</th>
+                            <th>Ekleyen</th>
+                            <th>Orijinal Adı</th>
+                            <th>Yerel Adı</th>
+                            <th>Yıl</th>
+                            <th>Türler</th>
+                            <th class="text-end">Havuz İşlemi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var um in userContributions)
+                        {
+                            var uPoster = um.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ??
+                        um.CoverImage;
+                            var matchedRef = Model.FirstOrDefault(r =>
+                                r.OriginalTitle.Equals(um.OriginalTitle, StringComparison.OrdinalIgnoreCase) &&
+                                r.ReleaseYear == um.ReleaseYear);
+
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(uPoster))
+                                    {
+                                        <img src="@uPoster" alt="@um.OriginalTitle" class="rounded object-fit-cover"
+                                             style="width: 40px; height: 58px;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-secondary bg-opacity-25 text-secondary"
+                                              style="font-size: 0.65rem;">Yok</span>
+                                    }
+                                </td>
+                                <td class="small text-info-accent fw-semibold">@(um.CreatedByUser?.Username ?? "-")</td>
+                                <td class="fw-semibold text-white">
+                                    @um.OriginalTitle
+                                    @if (matchedRef != null)
+                                    {
+                                        <span class="badge bg-movie-accent-soft ms-1" style="font-size: 0.65rem;">Havuzda
+                                            Var</span>
+                                        }
+                                    </td>
+                                    <td class="text-secondary small">@(um.LocalTitle ?? "-")</td>
+                                    <td class="small">@(um.ReleaseYear?.ToString() ?? "-")</td>
+                                    <td class="small text-secondary">@(um.MovieGenre ?? "-")</td>
+                                    <td class="text-end">
+                                        @if (matchedRef == null)
+                                        {
+                                            <button type="button" class="btn btn-info-accent btn-sm btn-import-user-movie"
+                                                    data-id="@um.Id">
+                                                <i class="bi bi-box-arrow-in-down me-1"></i>Öneri Havuzuna Aktar
+                                            </button>
+                                        }
+                                        else if (!string.IsNullOrEmpty(uPoster))
+                                        {
+                                            <button type="button" class="btn btn-outline-info-accent btn-sm btn-copy-user-poster"
+                                                    data-usermovieid="@um.Id" data-refmovieid="@matchedRef.Id">
+                                                <i class="bi bi-image me-1"></i>Afişi Havuza Kopyala
+                                            </button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div id="userContribMoviesPagination"></div>
+            </div>
+        </div>
+    </div>
+
+    <partial name="_RefMovieModals" />
+
+    @section Scripts {
+        <script src="~/js/reference-movie.js" asp-append-version="true"></script>
+    }

@@ -1,0 +1,534 @@
+@*
+ * Dosya Adı: Views/Book/Index.cshtml
+ * Açıklama: Kullanıcının kişisel kitap arşivini hedef kitle sekmeleri (Tümü, Genel Okur,
+ *           Gençlik, Çocuk) ile Kart veya Liste görünümünde sunan; açılır gelişmiş filtre
+ *           çekmecesi (koleksiyon, tür, yayınevi, tarih aralıkları) ve iki kademeli
+ *           sıralama kontrollerini barındıran ana katalog sayfasıdır.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.Book>
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Kitaplar";
+
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>(); // Kişisel koleksiyon listesi
+    var existingSeries = ViewBag.ExistingSeries as List<string> ?? new List<string>(); // Mevcut seri adları
+    var availablePublishers = ViewBag.AvailablePublishers as List<string> ?? new List<string>(); // Mevcut yayınevi listesi
+
+    var selectedAudience = ViewBag.SelectedAudience as string; // Aktif hedef kitle sekmesi
+    int? selectedCategoryId = ViewBag.SelectedCategoryId as int?; // Seçili koleksiyon kimliği
+    var selectedGenre = ViewBag.SelectedGenre as string; // Seçili kitap türü
+    var selectedPublisher = ViewBag.SelectedPublisher as string; // Seçili yayınevi adı
+    var addedFrom = ViewBag.AddedFrom as string; // Eklenme tarihi başlangıcı
+    var addedTo = ViewBag.AddedTo as string; // Eklenme tarihi bitişi
+    var readFrom = ViewBag.ReadFrom as string; // Bitirme tarihi başlangıcı
+    var readTo = ViewBag.ReadTo as string; // Bitirme tarihi bitişi
+    var selectedCoverStatus = ViewBag.SelectedCoverStatus as string; // Kapak durumu filtresi
+    var personalTag = ViewBag.PersonalTag as string; // Seçili kişisel etiket
+    var searchType = ViewBag.SearchType as string ?? "GENERAL"; // Arama kapsamı türü
+    var searchQuery = ViewBag.SearchQuery as string; // Arama kutusu metni
+    var sortOrder = ViewBag.SortOrder as string ?? "CREATED_DESC"; // Birincil sıralama ölçütü
+    var sortOrder2 = ViewBag.SortOrder2 as string ?? ""; // İkincil sıralama ölçütü
+    var viewMode = ViewBag.ViewMode as string ?? "GRID"; // Kart veya liste görünümü
+
+    bool hasAdvancedFilter = selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedGenre) ||
+                             !string.IsNullOrEmpty(selectedPublisher) || !string.IsNullOrEmpty(addedFrom) ||
+                             !string.IsNullOrEmpty(addedTo) || !string.IsNullOrEmpty(readFrom) ||
+                             !string.IsNullOrEmpty(readTo) || !string.IsNullOrEmpty(selectedCoverStatus) ||
+                             !string.IsNullOrEmpty(personalTag) || !string.IsNullOrEmpty(sortOrder2);
+
+    var bookGenreList = new[]
+    {
+        "Roman", "Çizgi Roman", "Psikoloji", "Hikaye", "Bilim", "Felsefe",
+        "Eğitim", "Biyografi", "Tarih", "Fantastik", "Bilim Kurgu", "Polisiye",
+        "Kişisel Gelişim", "Klasik", "Şiir", "Deneme", "Manga", "Sanat"
+    };
+    ViewBag.BookGenreList = bookGenreList;
+
+    var sortOptions = new (string Value, string Text)[]
+    {
+        ("CREATED_DESC", "Eklenme Tarihi (Yeni → Eski)"),
+        ("CREATED_ASC", "Eklenme Tarihi (Eski → Yeni)"),
+        ("TITLE_ASC", "Kitap Adı (A → Z)"),
+        ("TITLE_DESC", "Kitap Adı (Z → A)"),
+        ("ORIGINAL_ASC", "Özgün İsmi (A → Z)"),
+        ("ORIGINAL_DESC", "Özgün İsmi (Z → A)"),
+        ("AUTHOR_ASC", "Yazar Adı (A → Z)"),
+        ("AUTHOR_DESC", "Yazar Adı (Z → A)"),
+        ("PUBLISHER_ASC", "Yayınevi (A → Z)"),
+        ("PUBLISHER_DESC", "Yayınevi (Z → A)"),
+        ("RATING_DESC", "Genel Puan (Yüksek → Düşük)"),
+        ("RATING_ASC", "Genel Puan (Düşük → Yüksek)")
+    };
+}
+
+
+@* Sayfa üst başlığı ve yeni kitap ekleme butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-book text-book-accent me-2"></i>Kişisel Kitap Arşivim</h3>
+        <p class="text-secondary small mb-0">Kitap koleksiyonunuzu tek bir yerde düzenleyin. Okuma geçmişinizi takip
+            edin, ajandanızı oluşturun ve akıllı filtrelerle arşivinizi keşfedin.</p>
+        </div>
+        <button class="btn btn-book-accent" data-bs-toggle="modal" data-bs-target="#createBookModal">
+            <i class="bi bi-plus-lg me-1"></i>Arşive Kitap Ekle
+        </button>
+    </div>
+
+    @* Hedef kitle sekmeleri (Tümü / Genel Okur / Gençlik / Çocuk), filtre butonu ve görünüm seçici *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-action="Index" asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2"
+               asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(string.IsNullOrEmpty(selectedAudience) && !selectedCategoryId.HasValue ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                Tüm Kitaplarım (@Model.Count())
+            </a>
+            <a asp-action="Index" asp-route-audience="Y" asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2"
+               asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedAudience == "Y" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                Genel Okur (Y)
+            </a>
+            <a asp-action="Index" asp-route-audience="G" asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2"
+               asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedAudience == "G" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                Gençlik (G)
+            </a>
+            <a asp-action="Index" asp-route-audience="Ç" asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2"
+               asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedAudience == "Ç" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                Çocuk (Ç)
+            </a>
+            <i class="bi bi-info-circle text-secondary ms-1" style="cursor: help;" data-bs-toggle="tooltip"
+               data-bs-html="true" data-bs-placement="top"
+               title="<strong>Genel Okur (Y)</strong> yetişkin ve genel okur kitlesine yönelik eserleri, <strong>Gençlik (G)</strong> ilk gençlik ve genç yetişkin kitaplarını, <strong>Çocuk (Ç)</strong> ise çocuk edebiyatı ve resimli kitapları ayırır."></i>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button class="btn btn-sm @(hasAdvancedFilter ? "btn-book-accent" : "btn-outline-secondary text-white")"
+                    type="button" data-bs-toggle="collapse" data-bs-target="#bookFilterDrawer">
+                <i class="bi bi-sliders me-1"></i>Filtreler @(hasAdvancedFilter ? "• Aktif" : "")
+            </button>
+
+            <div class="btn-group btn-group-sm" role="group">
+                <a asp-action="Index" asp-route-audience="@selectedAudience" asp-route-categoryId="@selectedCategoryId"
+                   asp-route-genre="@selectedGenre" asp-route-publisher="@selectedPublisher"
+                   asp-route-addedFrom="@addedFrom" asp-route-addedTo="@addedTo" asp-route-readFrom="@readFrom"
+                   asp-route-readTo="@readTo" asp-route-coverStatus="@selectedCoverStatus"
+                   asp-route-personalTag="@personalTag" asp-route-searchType="@searchType" asp-route-search="@searchQuery"
+                   asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="GRID"
+                   class="btn @(viewMode == "GRID" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                    <i class="bi bi-grid-3x3-gap-fill me-1"></i>Kart
+                </a>
+                <a asp-action="Index" asp-route-audience="@selectedAudience" asp-route-categoryId="@selectedCategoryId"
+                   asp-route-genre="@selectedGenre" asp-route-publisher="@selectedPublisher"
+                   asp-route-addedFrom="@addedFrom" asp-route-addedTo="@addedTo" asp-route-readFrom="@readFrom"
+                   asp-route-readTo="@readTo" asp-route-coverStatus="@selectedCoverStatus"
+                   asp-route-personalTag="@personalTag" asp-route-searchType="@searchType" asp-route-search="@searchQuery"
+                   asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="LIST"
+                   class="btn @(viewMode == "LIST" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+                    <i class="bi bi-list-ul me-1"></i>Liste
+                </a>
+            </div>
+        </div>
+    </div>
+
+    @* Açılır-Kapanır Gelişmiş Kitap Filtre ve İki Kademeli Sıralama Paneli *@
+    <div class="collapse @(hasAdvancedFilter || !string.IsNullOrEmpty(searchQuery) ? "show" : "") mb-4"
+         id="bookFilterDrawer">
+        <form method="get" asp-action="Index" class="archive-card p-3">
+            <input type="hidden" name="audience" value="@selectedAudience" />
+            <input type="hidden" name="viewMode" value="@viewMode" />
+
+            @* 1. Satır: Kapsam Seçmeli Tek Arama Kutusu, Koleksiyon, Tür ve Yayınevi *@
+            <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">Arama</label>
+                    <div class="input-group input-group-sm">
+                        <select name="searchType" id="bookSearchTypeSelect" class="form-select" style="max-width: 145px;">
+                            <option value="GENERAL" selected="@(searchType == "GENERAL")">Kitap / Yazar</option>
+                            <option value="SERIES" selected="@(searchType == "SERIES")">Seri Adı</option>
+                            <option value="TAG" selected="@(searchType == "TAG")">Etiketler</option>
+                        </select>
+                        <input type="text" name="search" id="bookSearchInput" value="@searchQuery" class="form-control"
+                               placeholder="Kitap veya yazar adı yazın..." />
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">Koleksiyon</label>
+                    <select name="categoryId" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var cat in categories)
+                        {
+                            <option value="@cat.Id" selected="@(selectedCategoryId == cat.Id)">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">Kitap Türü</label>
+                    <select name="genre" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var g in bookGenreList)
+                        {
+                            <option value="@g" selected="@(selectedGenre == g)">@g</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Yayınevi</label>
+                    <select name="publisher" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var p in availablePublishers)
+                        {
+                            <option value="@p" selected="@(selectedPublisher == p)">@p</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @* 2. Satır: Türkçe Eklenme Tarihi, Türkçe Bitirme Tarihi ve Kapak Durumu *@
+            <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                    <label class="form-label small text-secondary mb-1">Eklenme Tarihi</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="addedFrom" value="@addedFrom" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                        <span class="input-group-text bg-dark border-secondary text-secondary">—</span>
+                        <input type="text" name="addedTo" value="@addedTo" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small text-secondary mb-1">Bitirme Tarihi</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="readFrom" value="@readFrom" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                        <span class="input-group-text bg-dark border-secondary text-secondary">—</span>
+                        <input type="text" name="readTo" value="@readTo" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label small text-secondary mb-1">Kapak Durumu</label>
+                    <select name="coverStatus" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        <option value="MISSING" selected="@(selectedCoverStatus == "MISSING")">Kapağı Eksik</option>
+                        <option value="HAS_COVER" selected="@(selectedCoverStatus == "HAS_COVER")">Kapaklı</option>
+                    </select>
+                </div>
+            </div>
+
+            @* 3. Satır: Birincil ve İkincil Sıralama Ölçütleri *@
+            <div class="row g-2 align-items-end pt-2 border-top border-secondary border-opacity-25">
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">
+                        <i class="bi bi-sort-down text-book-accent me-1"></i>1. Sıralama Ölçütü
+                    </label>
+                    <select name="sortOrder" class="form-select form-select-sm">
+                        @foreach (var opt in sortOptions)
+                        {
+                            <option value="@opt.Value" selected="@(sortOrder == opt.Value)">@opt.Text</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">
+                        <i class="bi bi-layer-forward text-book-accent me-1"></i>2. Sıralama Ölçütü (Eşitlik Halinde —
+                        İsteğe Bağlı)
+                    </label>
+                    <select name="sortOrder2" class="form-select form-select-sm">
+                        <option value="">Yok (Varsayılan)</option>
+                        @foreach (var opt in sortOptions)
+                        {
+                            <option value="@opt.Value" selected="@(sortOrder2 == opt.Value)">Sonra: @opt.Text</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-book-accent btn-sm flex-grow-1 fw-semibold">Uygula</button>
+                    <a asp-action="Index" asp-route-viewMode="@viewMode" class="btn btn-outline-secondary btn-sm text-white"
+                       title="Tüm Filtreleri Temizle"><i class="bi bi-x-lg"></i></a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <datalist id="bookSeriesDatalist">
+        @foreach (var s in existingSeries)
+        {
+            <option value="@s"></option>
+        }
+    </datalist>
+
+    @* Katalog İçerik Alanı: Boş Durum, Tablo Listesi veya Çoklu Kapaklı Kart Izgarası *@
+    @if (!Model.Any())
+    {
+        <div class="archive-card p-5 text-center text-secondary">
+            <i class="bi bi-book text-book-accent display-3 d-block mb-3 opacity-75"></i>
+            <h5 class="text-white">Bu Filtrede Gösterilecek Kitap Bulunamadı</h5>
+            <p class="small mb-0">Filtreleri temizleyebilir veya sağ üstten yeni kitap ekleyebilirsiniz.</p>
+        </div>
+    }
+    else if (viewMode == "LIST")
+    {
+        <div class="archive-card p-3">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th style="width: 56px;">Kapak</th>
+                            <th>Kitap Adı</th>
+                            <th>Özgün İsmi</th>
+                            <th>Yazar</th>
+                            <th>Yayınevi</th>
+                            <th>Puan</th>
+                            <th>Koleksiyon</th>
+                            <th>Eklenme</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var b in Model)
+                        {
+                            var primaryImg = b.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ??
+                    b.CoverImage;
+                            string bAddedText = DateTime.TryParse(b.CreatedAt, out var parsedDate)
+                                ? parsedDate.ToString("dd.MM.yyyy")
+                                : (string.IsNullOrWhiteSpace(b.CreatedAt) ? "-" : b.CreatedAt);
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(primaryImg))
+                                    {
+                                        <img src="@primaryImg" alt="@b.Title" class="rounded object-fit-cover"
+                                             style="width: 40px; height: 58px;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50"
+                                              style="font-size: 0.65rem;">Eksik</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold text-white">
+                                    @b.Title
+                                    @if (!string.IsNullOrWhiteSpace(b.SeriesName))
+                                    {
+                                        <span class="badge bg-book-accent-soft ms-1" style="font-size: 0.68rem;">
+                                            @b.SeriesName@(b.SeriesNo.HasValue ? $" #{b.SeriesNo}" : "")
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-secondary small">@(b.OriginalTitle ?? "")</td>
+                                <td class="small text-book-accent">@(b.AuthorName ?? "-")</td>
+                                <td class="small text-secondary">@(b.Publisher ?? "-")</td>
+                                <td class="small">
+                                    @if (b.OverallRating.HasValue)
+                                    {
+                                        <span class="text-warning fw-bold"><i
+                                            class="fa-solid fa-star me-1"></i>@b.OverallRating.Value.ToString("0.0")</span>
+                                        }
+                                else
+                                        {
+                                            <span class="text-secondary">-</span>
+                                        }
+                                    </td>
+                                    <td class="small">
+                                        @if (b.Category != null)
+                                        {
+                                            <a asp-action="Index" asp-route-categoryId="@b.CategoryId"
+                                               class="badge bg-book-accent-soft text-decoration-none">@b.Category.Name</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-secondary">-</span>
+                                        }
+                                    </td>
+                                    <td class="small text-secondary">@bAddedText</td>
+                                    <td class="text-end">
+                                        <a asp-action="Details" asp-route-id="@b.Id" class="btn btn-light btn-sm text-dark"
+                                           title="Okuma Ajandası"><i class="bi bi-journal-richtext"></i></a>
+                                        <button class="btn btn-book-accent btn-sm btn-edit-book" data-id="@b.Id"
+                                                data-targetaudience="@b.TargetAudience" data-seriesno="@b.SeriesNo" data-genre="@b.Genre"
+                                                data-authorname="@b.AuthorName" data-title="@b.Title" data-originaltitle="@b.OriginalTitle"
+                                                data-seriesname="@b.SeriesName" data-publisher="@b.Publisher"
+                                                data-editiondate="@b.EditionDate" data-pagecount="@b.PageCount"
+                                                data-translator="@b.Translator" data-editorname="@b.EditorName"
+                                                data-illustrator="@b.Illustrator" data-language="@b.Language"
+                                                data-categoryid="@b.CategoryId"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-outline-danger btn-sm btn-delete-book" data-id="@b.Id"
+                                                data-title="@b.Title"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+else
+        {
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3">
+                @foreach (var b in Model)
+                {
+                    var orderedImages = b.MediaImages.OrderByDescending(img => img.IsPrimary).ThenBy(img => img.Id).ToList();
+
+                    <div class="col">
+                        <div class="media-card media-card-book">
+                            <div class="poster-wrapper">
+                                @if (orderedImages.Any())
+                                {
+                                    <div id="bookCarousel-@b.Id" class="carousel slide h-100" data-bs-interval="false">
+                                        <div class="carousel-inner h-100">
+                                            @for (int i = 0; i < orderedImages.Count; i++)
+                                            {
+                                                var img = orderedImages[i];
+                                                <div class="carousel-item h-100 @(i == 0 ? "active" : "")">
+                                                    <img src="@img.ImagePath" alt="@b.Title" />
+                                                    @if (orderedImages.Count > 1)
+                                                    {
+                                                        <button type="button"
+                                                                class="btn btn-sm @(img.IsPrimary == 1 ? "btn-book-accent" : "btn-dark bg-opacity-75") position-absolute top-0 end-0 m-2 btn-pin-book-cover"
+                                                                style="z-index: 5; font-size: 0.7rem;" data-bookid="@b.Id" data-imageid="@img.Id">
+                                                            <i class="bi @(img.IsPrimary == 1 ? "bi-pin-angle-fill" : "bi-pin-angle")"></i>
+                                                        </button>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        @if (orderedImages.Count > 1)
+                                        {
+                                            <button class="carousel-control-prev" type="button" data-bs-target="#bookCarousel-@b.Id"
+                                                    data-bs-slide="prev" style="z-index: 4; width: 22%;">
+                                                <span class="carousel-control-prev-icon"></span>
+                                            </button>
+                                            <button class="carousel-control-next" type="button" data-bs-target="#bookCarousel-@b.Id"
+                                                    data-bs-slide="next" style="z-index: 4; width: 22%;">
+                                                <span class="carousel-control-next-icon"></span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                else if (!string.IsNullOrEmpty(b.CoverImage))
+                                {
+                                    <img src="@b.CoverImage" alt="@b.Title" />
+                                }
+                                else
+                                {
+                                    <div class="poster-fallback poster-fallback-book"></div>
+                                }
+
+                                <div class="poster-overlay" style="z-index: 3;">
+                                    <a asp-action="Details" asp-route-id="@b.Id"
+                                       class="btn btn-light btn-sm w-75 fw-semibold text-dark">
+                                        <i class="bi bi-journal-richtext me-1"></i>Ajanda
+                                    </a>
+                                    <button class="btn btn-book-accent btn-sm w-75 btn-edit-book" data-id="@b.Id"
+                                            data-targetaudience="@b.TargetAudience" data-seriesno="@b.SeriesNo" data-genre="@b.Genre"
+                                            data-authorname="@b.AuthorName" data-title="@b.Title" data-originaltitle="@b.OriginalTitle"
+                                            data-seriesname="@b.SeriesName" data-publisher="@b.Publisher" data-editiondate="@b.EditionDate"
+                                            data-pagecount="@b.PageCount" data-translator="@b.Translator" data-editorname="@b.EditorName"
+                                            data-illustrator="@b.Illustrator" data-language="@b.Language" data-categoryid="@b.CategoryId">
+                                        <i class="bi bi-pencil me-1"></i>Düzenle
+                                    </button>
+                                    <button class="btn btn-danger btn-sm w-75 fw-semibold btn-delete-book" data-id="@b.Id"
+                                            data-title="@b.Title">
+                                        <i class="bi bi-trash me-1"></i>Sil
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="p-2 flex-grow-1 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                                        <div class="d-flex align-items-center gap-1 text-truncate" style="min-width: 0;">
+                                            @if (b.Category != null)
+                                            {
+                                                <span class="badge bg-book-accent-soft text-truncate"
+                                                      style="font-size: 0.65rem;">@b.Category.Name</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-dark border border-secondary text-secondary flex-shrink-0"
+                                                      style="font-size: 0.65rem;">@(b.TargetAudience ?? "Y")</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(b.SeriesName))
+                                            {
+                                                <span class="badge bg-book-accent-soft text-truncate" style="font-size: 0.65rem;"
+                                                      title="@b.SeriesName @(b.SeriesNo.HasValue ? $"#{b.SeriesNo}" : "")">
+                                                    @b.SeriesName@(b.SeriesNo.HasValue ? $" #{b.SeriesNo}" : "")
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (b.OverallRating.HasValue)
+                                        {
+                                            <span class="text-warning fw-bold flex-shrink-0" style="font-size: 0.72rem;"><i
+                                                class="fa-solid fa-star me-1"></i>@b.OverallRating.Value.ToString("0.0")</span>
+                                            }
+                                        </div>
+                                        <h6 class="fw-bold text-white small mb-0 text-truncate" title="@b.Title">@b.Title</h6>
+                                        <p class="text-secondary mb-1 text-truncate" style="font-size: 0.74rem; min-height: 1.05rem;">
+                                            @(b.OriginalTitle ?? "")</p>
+                                        </div>
+                                        <div class="d-flex align-items-center pt-1 border-top border-secondary border-opacity-25"
+                                             style="font-size: 0.72rem;">
+                                            <span class="text-book-accent text-truncate" title="@b.AuthorName">@(b.AuthorName ?? "-")</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <partial name="_BookModals" />
+
+                @section Scripts {
+                    <style>
+                        #createBookModal .btn-check:checked+.btn,
+                        #editBookModal .btn-check:checked+.btn {
+                            background-color: var(--book-accent);
+                            border-color: var(--book-accent);
+                            color: #16120d;
+                            font-weight: 700;
+                        }
+                    </style>
+                    <script src="~/lib/flatpickr/js/flatpickr.js"></script>
+                    <script src="~/lib/flatpickr/js/tr.js"></script>
+                    <script>
+                        // Türkçe tarih seçiciler, araç ipuçları ve arama kapsamına göre yer tutucu metni güncellemesi
+                        document.addEventListener('DOMContentLoaded', function () {
+                            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+
+                            if (typeof flatpickr !== 'undefined') {
+                                flatpickr('.tr-date-picker', {
+                                    locale: 'tr',
+                                    dateFormat: 'd.m.Y',
+                                    allowInput: true,
+                                    disableMobile: true
+                                });
+                            }
+
+                            const $typeSelect = $('#bookSearchTypeSelect');
+                            const $searchInput = $('#bookSearchInput');
+                            const placeholders = {
+                                GENERAL: 'Kitap veya yazar adı yazın...',
+                                SERIES: 'Seri adı yazın (Örn: Labirent)...',
+                                TAG: 'Ruh hali veya kişisel etiket yazın...'
+                            };
+
+                            function syncSearchPlaceholder() {
+                                const mode = $typeSelect.val() || 'GENERAL';
+                                $searchInput.attr('placeholder', placeholders[mode] || placeholders.GENERAL);
+                            }
+
+                            $typeSelect.on('change', syncSearchPlaceholder);
+                            syncSearchPlaceholder();
+                        });
+                    </script>
+                    <script src="~/js/book-catalog.js" asp-append-version="true"></script>
+                }

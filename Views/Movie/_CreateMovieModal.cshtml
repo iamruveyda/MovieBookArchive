@@ -1,0 +1,185 @@
+@*
+ * Dosya Adı: Views/Movie/_CreateMovieModal.cshtml
+ * Açıklama: Kişisel film arşivine yeni yapım ekleme modal penceresidir. Ortak öneri
+ *           havuzundan canlı otomatik tamamlama, çoklu poster yükleme, çoklu ülke/tür
+ *           seçimi, anında koleksiyon oluşturma ve kitap uyarlaması alanlarını içerir.
+ *@
+
+@using MovieBookArchive.Models
+@{
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>();
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    var userCountry = ViewBag.UserCountry as string ?? "Türkiye (TR)";
+    var movieGenreList = ViewBag.MovieGenreList as string[] ?? Array.Empty<string>();
+}
+
+<div class="modal fade" id="createMovieModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold">
+                    <i class="bi bi-film text-movie-accent me-2"></i>Kişisel Arşive Film Ekle
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createMovieForm" enctype="multipart/form-data">
+                    <div class="row g-3">
+                        <div class="col-md-6 position-relative">
+                            <label class="form-label small text-secondary">Orijinal Film Adı *</label>
+                            <input type="text" name="originalTitle" id="createMovieOriginalTitle" class="form-control"
+                                   autocomplete="off" required />
+                            <div id="movieSuggestionBox" class="list-group position-absolute w-100 shadow-lg d-none"
+                                 style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary">Yerel / Gösterim Adı</label>
+                            <input type="text" name="localTitle" id="createMovieLocalTitle" class="form-control" />
+                        </div>
+
+                        <div class="col-md-5">
+                            <label class="form-label small text-secondary">Seri Adı</label>
+                            <input type="text" name="seriesName" id="createMovieSeriesName" list="movieSeriesDatalist"
+                                   class="form-control" placeholder="Örn: Batman" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-secondary">Seri No</label>
+                            <input type="number" name="seriesNo" id="createMovieSeriesNo" class="form-control"
+                                   placeholder="1" />
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small text-secondary">Yapım Yılı</label>
+                            <input type="number" name="releaseYear" id="createMovieReleaseYear" min="1888" max="2050"
+                                   class="form-control" placeholder="2024" />
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small text-secondary">Yapım Türü</label>
+                            <select name="productionType" id="createMovieProductionType" class="form-select">
+                                <option value="">Sinema Filmi</option>
+                                <option value="K">Kısa Film</option>
+                                <option value="T">Televizyon Filmi</option>
+                            </select>
+                        </div>
+
+                        <div class="col-12">
+                            <label class="form-label small text-secondary">Film Posterlerini Yükle (Otomatik WebP
+                                Sıkıştırmalı)</label>
+                                <input type="file" name="coverFiles" class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                                       multiple />
+                            </div>
+
+                            <div class="col-12">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label small text-secondary mb-0">Ülkeler (Tıklayarak Çoklu
+                                        Seçin)</label>
+                                        <input type="text" id="filterCreateCountries"
+                                               class="form-control form-control-sm w-auto" placeholder="Ülke ara..." />
+                                    </div>
+                                    <div id="createCountryPills"
+                                         class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                         style="max-height: 115px; overflow-y: auto; background: #121316;">
+                                        @foreach (var c in countries)
+                                        {
+                                            var val = $"{c.Name} ({c.Code})";
+                                            var id = $"cc_{c.Code}";
+                                            <div class="country-pill-item" data-search="@val.ToLower()">
+                                                <input type="checkbox" class="btn-check" name="countries" id="@id" value="@val"
+                                                       autocomplete="off">
+                                                <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@id"
+                                                       style="font-size: 0.76rem;">@val</label>
+                                            </div>
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label class="form-label small text-secondary mb-0">Sinema Türleri (Tıklayarak Çoklu
+                                            Seçin)</label>
+                                            <input type="text" id="filterCreateGenres" class="form-control form-control-sm w-auto"
+                                                   placeholder="Tür ara..." />
+                                        </div>
+                                        <div id="createGenrePills"
+                                             class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                             style="background: #121316;">
+                                            @for (int i = 0; i < movieGenreList.Length; i++)
+                                            {
+                                                var g = movieGenreList[i];
+                                                var gid = $"cg_{i}";
+                                                <div class="genre-pill-item" data-search="@g.ToLower()">
+                                                    <input type="checkbox" class="btn-check" name="movieGenres" id="@gid" value="@g"
+                                                           autocomplete="off">
+                                                    <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@gid"
+                                                           style="font-size: 0.76rem;">@g</label>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-secondary">Yapım Şirketi</label>
+                                        <input type="text" name="productionCompany" id="createMovieCompany" class="form-control" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-secondary">Arşiv Kategorisi</label>
+                                        <select name="pageCode" id="createMoviePageCode" class="form-select">
+                                            <option value="AUTO">Otomatik (Ülkeye Göre Yerli / Yabancı)</option>
+                                            <option value="LOCAL">Yerli Yapım (@userCountry)</option>
+                                            <option value="Y">Yabancı Yapım</option>
+                                            <option value="A">Animasyon</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-secondary">Koleksiyon / Raf Seçimi</label>
+                                        <select name="categoryId" id="createMovieCategorySelect" class="form-select">
+                                            <option value="">-- Koleksiyon Yok --</option>
+                                            @foreach (var cat in categories)
+                                            {
+                                                <option value="@cat.Id">@cat.Name</option>
+                                            }
+                                            <option value="-1">+ Yeni Koleksiyon Oluştur...</option>
+                                        </select>
+                                        <input type="text" name="newCollectionName" id="createMovieNewCollection"
+                                               class="form-control form-control-sm mt-2 d-none"
+                                               placeholder="Yeni koleksiyon adını yazın..." />
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <label class="form-label small text-secondary">Uyarlama Durumu</label>
+                                        <select name="adaptationType" id="createAdaptationType" class="form-select">
+                                            <option value="">Orijinal Senaryo</option>
+                                            <option value="K">Kitap Uyarlaması</option>
+                                            <option value="G">Gerçek Olaydan Uyarlama</option>
+                                            <option value="CS">Çizgi Roman Uyarlaması</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-secondary">Uyarlanan Kitap Adı</label>
+                                        <input type="text" name="adaptedBookTitle" id="createAdaptedBookTitle"
+                                               class="form-control" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label small text-secondary">Uyarlanan Kitap Yazarı</label>
+                                        <input type="text" name="adaptedBookAuthor" id="createAdaptedBookAuthor"
+                                               class="form-control" />
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label small text-secondary">Kitap Türü</label>
+                                        <select name="adaptedBookType" id="createAdaptedBookType" class="form-select">
+                                            <option value="">--</option>
+                                            <option value="R">Roman</option>
+                                            <option value="KH">Kısa Hikaye</option>
+                                            <option value="Ö">Öykü</option>
+                                            <option value="Ç">Çizgi Roman</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                            <button type="button" id="btnSaveMovie" class="btn btn-movie-accent">Kaydet</button>
+                        </div>
+                    </div>
+                </div>
+            </div>

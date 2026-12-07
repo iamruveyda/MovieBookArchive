@@ -1,0 +1,146 @@
+@*
+ * Dosya Adı: Views/Auth/Register.cshtml
+ * Açıklama: Yeni kullanıcıların kullanıcı adı, e-posta, ülke tercihi ve güçlü parola
+ *           kurallarına (canlı istemci tarafı doğrulamalı) uygun şifre ile kayıt olduğu ekrandır.
+ *@
+
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Kayıt Ol";
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>();
+}
+
+<div class="container flex-grow-1 d-flex align-items-center justify-content-center py-4">
+    <div class="col-12 col-sm-10 col-md-7 col-lg-5 col-xl-4">
+        <div class="archive-card p-4 p-md-5 shadow-lg">
+            <div class="text-center mb-4">
+                <a asp-controller="Home" asp-action="Index" class="d-inline-block text-decoration-none">
+                    <img src="~/images/otium-logo.png" alt="Otium"
+                         style="height: 58px; width: auto; object-fit: contain;" />
+                </a>
+                <h5 class="fw-bold text-white mt-3 mb-0">Arşivini Oluştur</h5>
+            </div>
+
+            @if (ViewBag.Error != null)
+            {
+                <div class="alert alert-danger py-2 small">@ViewBag.Error</div>
+            }
+
+            @* Yeni üyelik kayıt formu (CSRF korumalı) *@
+            <form asp-controller="Auth" asp-action="Register" method="post" id="registerForm">
+                @Html.AntiForgeryToken()
+
+                <div class="mb-3">
+                    <label class="form-label small text-secondary fw-semibold">Kullanıcı Adı</label>
+                    <input type="text" name="username" class="form-control" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small text-secondary fw-semibold">E-Posta</label>
+                    <input type="email" name="email" class="form-control" required />
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label small text-secondary fw-semibold">Ülkeniz (Yerli Yapım Filtresi
+                        İçin)</label>
+                        <select name="country" class="form-select" required>
+                            @foreach (var c in countries)
+                            {
+                                var full = $"{c.Name} ({c.Code})";
+                                <option value="@full" selected="@(c.Code == "TR")">@full</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="mb-2">
+                        <label class="form-label small text-secondary fw-semibold">Parola</label>
+                        <div class="input-group">
+                            <input type="password" name="password" id="regPassword" class="form-control" required />
+                            <button type="button" class="btn btn-outline-secondary toggle-pwd" data-target="#regPassword">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    @* Anlık parola politikası kontrol listesi *@
+                    <div class="p-2 mb-3 rounded border border-secondary border-opacity-25 small"
+                         style="background: #121316; font-size: 0.74rem;">
+                        <div id="ruleLength" class="text-secondary"><i class="bi bi-circle me-1"></i>En az 8 karakter</div>
+                        <div id="ruleUpper" class="text-secondary"><i class="bi bi-circle me-1"></i>En az 1 büyük harf (A-Z)
+                        </div>
+                        <div id="ruleLower" class="text-secondary"><i class="bi bi-circle me-1"></i>En az 1 küçük harf (a-z)
+                        </div>
+                        <div id="ruleDigit" class="text-secondary"><i class="bi bi-circle me-1"></i>En az 1 rakam (0-9)
+                        </div>
+                        <div id="ruleSpecial" class="text-secondary"><i class="bi bi-circle me-1"></i>En az 1 özel karakter
+                            (!, @@, #, * vb.)</div>
+                        </div>
+
+                        <div class="mb-4">
+                            <label class="form-label small text-secondary fw-semibold">Parola Tekrar</label>
+                            <div class="input-group">
+                                <input type="password" name="confirmPassword" id="regConfirmPassword" class="form-control"
+                                       required />
+                                <button type="button" class="btn btn-outline-secondary toggle-pwd"
+                                        data-target="#regConfirmPassword">
+                                    <i class="bi bi-eye"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn w-100 py-2 mb-3 fw-bold"
+                                style="background-color: var(--movie-accent); color: #0d1612;">
+                            <i class="bi bi-person-plus me-1"></i>Kayıt Ol
+                        </button>
+                    </form>
+
+                    <div class="text-center border-top pt-3">
+                        <span class="text-secondary small">Zaten hesabın var mı?</span>
+                        <a asp-controller="Auth" asp-action="Login"
+                           class="fw-semibold small ms-1 text-movie-accent text-decoration-none">
+                            Giriş Yap
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @section Scripts {
+            <script>
+                // Parola görünürlük geçişi ve anlık parola kuralı doğrulama etkileşimleri
+                $(function () {
+                    $('.toggle-pwd').click(function () {
+                        const input = $($(this).data('target'));
+                        const icon = $(this).find('i');
+                        if (input.attr('type') === 'password') {
+                            input.attr('type', 'text');
+                            icon.removeClass('bi-eye').addClass('bi-eye-slash');
+                        } else {
+                            input.attr('type', 'password');
+                            icon.removeClass('bi-eye-slash').addClass('bi-eye');
+                        }
+                    });
+
+                    function updateRule(selector, passed) {
+                        const $el = $(selector);
+                        const $icon = $el.find('i');
+                        if (passed) {
+                            $el.removeClass('text-secondary').addClass('text-success fw-semibold');
+                            $icon.removeClass('bi-circle').addClass('bi-check-circle-fill');
+                        } else {
+                            $el.removeClass('text-success fw-semibold').addClass('text-secondary');
+                            $icon.removeClass('bi-check-circle-fill').addClass('bi-circle');
+                        }
+                    }
+
+                    $('#regPassword').on('input', function () {
+                        const val = $(this).val();
+                        updateRule('#ruleLength', val.length >= 8);
+                        updateRule('#ruleUpper', /[A-Z]/.test(val));
+                        updateRule('#ruleLower', /[a-z]/.test(val));
+                        updateRule('#ruleDigit', /[0-9]/.test(val));
+                        updateRule('#ruleSpecial', /[^a-zA-Z0-9]/.test(val));
+                    });
+                });
+            </script>
+        }

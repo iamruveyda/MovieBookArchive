@@ -1,0 +1,403 @@
+@*
+ * Dosya Adı: Views/Movie/EditJournal.cshtml
+ * Açıklama: Seçilen filme ait kişisel ajanda kayıtlarının düzenlendiği form ekranıdır.
+ *           Esnek Türkçe izleme tarihi (Gün/Ay/Yıl), mekân ve Google Haritalar bağlantısı,
+ *           ruh hali/kişisel etiketler, 8 kriterli buçuklu sürüklenebilir yıldız puanlaması,
+ *           zaman damgalı çoklu replik/sahne satırları ve zengin metin inceleme editörünü içerir.
+ *@
+
+@model MovieBookArchive.Models.Movie
+@{
+    ViewData["Title"] = $"{Model.OriginalTitle} - Ajandayı Düzenle";
+    int entryNumber = ViewBag.EntryNumber is int num ? num : Model.Id;
+    var selectedMoods = (Model.MoodTags ?? "").Split(", ", StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+
+    var turkishMonths = new[]
+    {
+        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+        "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+    };
+
+    // Veritabanındaki esnek izleme tarihini (tam tarih veya yalnızca Ay/Yıl) açılır menülere ayrıştırır
+    string selDay = "", selMonth = "", selYear = "";
+    if (!string.IsNullOrWhiteSpace(Model.WatchedDate))
+    {
+        if (DateTime.TryParseExact(Model.WatchedDate.Trim(), "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+System.Globalization.DateTimeStyles.None, out var isoDate))
+        {
+            selDay = isoDate.Day.ToString();
+            selMonth = turkishMonths[isoDate.Month - 1];
+            selYear = isoDate.Year.ToString();
+        }
+        else
+        {
+            var tokens = Model.WatchedDate.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            foreach (var tk in tokens)
+            {
+                if (turkishMonths.Contains(tk)) selMonth = tk;
+                else if (tk.Length == 4 && int.TryParse(tk, out _)) selYear = tk;
+                else if (tk.Length <= 2 && int.TryParse(tk, out _)) selDay = tk;
+            }
+        }
+    }
+
+    // Mekân bilgisini kategori (Ev/Sinema/Açıkhava/Diğer) ve ek açıklamaya ayırır
+    var placeCategories = new[] { "Ev", "Sinema", "Açıkhava", "Diğer" };
+    string selPlaceType = "";
+    string selPlaceNote = "";
+    if (!string.IsNullOrWhiteSpace(Model.WatchedPlace))
+    {
+        var parts = Model.WatchedPlace.Split(" — ", 2, StringSplitOptions.None);
+        if (placeCategories.Contains(parts[0]))
+        {
+            selPlaceType = parts[0];
+            selPlaceNote = parts.Length > 1 ? parts[1] : "";
+        }
+        else
+        {
+            selPlaceType = "Diğer";
+            selPlaceNote = Model.WatchedPlace;
+        }
+    }
+
+    var moodOptions = new[]
+    {
+        "Sürükleyici", "Düşündürücü", "Hüzünlü", "Eğlenceli",
+        "Gerilimli", "İlham Verici", "Nostaljik", "Karanlık",
+        "Romantik", "Sarsıcı", "Rahatlatıcı", "Felsefi",
+        "Çarpıcı Final", "Tekrar İzlerim"
+    };
+
+    var criteriaList = new[]
+    {
+        new { Key = "scoreStory", Title = "Senaryo / Hikâye", Hint = "Kurgu, sürpriz, mantık ve boşluk var mı", Val =
+Model.ScoreStory },
+        new { Key = "scoreActing", Title = "Oyunculuk", Hint = "İnandırıcılık, karakterle bütünleşme, ekran kimyası", Val =
+Model.ScoreActing },
+        new { Key = "scoreDirecting", Title = "Yönetmenlik", Hint = "Vizyon, tempo, sahne kurma, anlatım dili", Val =
+Model.ScoreDirecting },
+        new { Key = "scoreCinematography", Title = "Görsel / Sinematografi", Hint = "Kadraj, renk, ışık, kostüm, sanat yönetimi", Val = Model.ScoreCinematography },
+        new { Key = "scoreMusic", Title = "Müzik / Ses", Hint = "Film müziği, ses tasarımı, sessizliğin kullanımı", Val =
+Model.ScoreMusic },
+        new { Key = "scoreEditing", Title = "Kurgu / Tempo", Hint = "Akış, sıkılma anı var mı, süre dengesi", Val =
+Model.ScoreEditing },
+        new { Key = "scoreDialogue", Title = "Diyalog", Hint = "Replikler doğal mı, akılda kalıyor mu", Val =
+Model.ScoreDialogue },
+        new { Key = "scoreEmotion", Title = "Duygusal Etki", Hint = "Seni ne kadar etkiledi, izledikten sonra aklında kaldı mı",
+Val = Model.ScoreEmotion }
+    };
+}
+
+@* Üst geri dönüş bağlantısı, anlık ortalama puan göstergesi ve sıra numarası *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <a asp-action="Details" asp-route-id="@Model.Id" class="btn btn-outline-secondary btn-sm text-white">
+        <i class="bi bi-arrow-left me-1"></i>Ajanda Görünümüne Dön
+    </a>
+    <div class="d-flex align-items-center gap-2">
+        <span class="badge bg-dark border border-warning text-warning px-3 py-2">
+            Genel Ortalama: <strong id="editLiveAverage">@(Model.OverallRating.HasValue?
+                                        Model.OverallRating.Value.ToString("0.0") : "Henüz puanlanmadı")</strong>
+        </span>
+        <span class="badge bg-dark border border-secondary text-movie-accent px-3 py-2">@entryNumber. Kayıt</span>
+    </div>
+</div>
+
+<div class="archive-card p-4">
+    <div class="pb-3 mb-4 border-bottom border-secondary border-opacity-25">
+        <h4 class="fw-bold text-white mb-0">@Model.OriginalTitle — Ajandamı Düzenle</h4>
+        @if (!string.IsNullOrEmpty(Model.LocalTitle))
+        {
+            <span class="text-secondary small">@Model.LocalTitle</span>
+        }
+    </div>
+
+    <form asp-action="SaveJournal" method="post" id="movieJournalForm">
+        @Html.AntiForgeryToken()
+        <input type="hidden" name="id" value="@Model.Id" />
+
+        @* İzleme Tarihi ve Mekân Bilgileri *@
+        <div class="row g-3 mb-3">
+            <div class="col-md-5">
+                <label class="form-label small text-secondary">İzleme Tarihi (İsteğe Bağlı: Gün / Ay / Yıl)</label>
+                <div class="row g-1">
+                    <div class="col-3">
+                        <select name="watchDay" class="form-select form-select-sm journal-focus">
+                            <option value="">Gün</option>
+                            @for (int d = 1; d <= 31; d++)
+                            {
+                                <option value="@d" selected="@(selDay == d.ToString())">@d</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-5">
+                        <select name="watchMonth" class="form-select form-select-sm journal-focus">
+                            <option value="">Ay</option>
+                            @foreach (var mName in turkishMonths)
+                            {
+                                <option value="@mName" selected="@(selMonth == mName)">@mName</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-4">
+                        <input type="number" name="watchYear" value="@selYear" min="1900" max="2099" placeholder="Yıl"
+                               class="form-control form-control-sm journal-focus" />
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-7">
+                <label class="form-label small text-secondary">Nerede İzledim?</label>
+                <div class="row g-1">
+                    <div class="col-4">
+                        <select name="watchedPlaceType" id="watchedPlaceTypeSelect"
+                                class="form-select form-select-sm journal-focus">
+                            <option value="">Seçiniz...</option>
+                            @foreach (var pType in placeCategories)
+                            {
+                                <option value="@pType" selected="@(selPlaceType == pType)">@pType</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-8">
+                        <input type="text" name="watchedPlaceNote" id="watchedPlaceNoteInput" value="@selPlaceNote"
+                               class="form-control form-control-sm journal-focus"
+                               placeholder="Açıklama (Örn: Arkadaşımın evinde, IMAX Salon 1...)" />
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label small text-secondary">Kiminle İzledim?</label>
+                <input type="text" name="watchedWith" value="@Model.WatchedWith"
+                       class="form-control form-control-sm journal-focus" placeholder="Tek başıma, Ailemle..." />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small text-secondary">Kim Önerdi?</label>
+                <input type="text" name="recommendTo" value="@Model.RecommendTo"
+                       class="form-control form-control-sm journal-focus" placeholder="Arkadaş, liste..." />
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label small text-secondary">Konum (Adres veya Google Haritalar Bağlantısı)</label>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text bg-dark border-secondary text-danger"><i
+                    class="fa-solid fa-location-dot"></i></span>
+                    <input type="text" name="locationAddress" id="locationAddressInput" value="@Model.LocationAddress"
+                           class="form-control journal-focus"
+                           placeholder="Mekân adresi yazın veya Google Haritalar bağlantısını yapıştırın..." />
+                    <button type="button" id="btnOpenGoogleMaps" class="btn btn-outline-warning">
+                        <i class="fa-solid fa-map-location-dot me-1"></i>Haritada Aç
+                    </button>
+                </div>
+            </div>
+
+            @* Ruh Hali ve Kişisel Etiketler *@
+            <div class="mb-3">
+                <label class="form-label small text-secondary d-block mb-1">Ruh Hali Etiketleri (Birden Fazla
+                    Seçebilirsiniz)</label>
+                    <div class="d-flex flex-wrap gap-2 p-2 rounded border border-secondary border-opacity-25"
+                         style="background: #121316;">
+                        @for (int i = 0; i < moodOptions.Length; i++)
+                        {
+                            var label = moodOptions[i];
+                            var mid = $"mood_{i}";
+                            bool isChecked = selectedMoods.Contains(label);
+                            <input type="checkbox" class="btn-check" name="moodTags" id="@mid" value="@label" checked="@isChecked"
+                                   autocomplete="off">
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill py-1 px-3 mood-pill-label" for="@mid"
+                                   style="font-size: 0.82rem;">
+                                @label
+                            </label>
+                        }
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">Kişisel Etiketler (Virgülle Ayırın)</label>
+                        <input type="text" name="personalTags" value="@Model.PersonalTags"
+                               class="form-control form-control-sm journal-focus"
+                               placeholder="Örn: 90'lar, tekrar izlerim, Nolan" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">Favori Karakter / Oyuncu</label>
+                        <input type="text" name="favoriteCharacter" value="@Model.FavoriteCharacter"
+                               class="form-control form-control-sm journal-focus" />
+                    </div>
+                </div>
+
+                @* 8 Kriterli Buçuklu Sürüklenebilir Yıldız Puanlaması *@
+                <div class="mb-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center mb-2 gap-1">
+                        <label class="form-label small fw-bold text-white mb-0">
+                            <i class="fa-solid fa-star-half-stroke text-warning me-1"></i>Detaylı Puanlama (Boş Bırakılanlar
+                            Ortalamaya Katılmaz)
+                        </label>
+                        <span class="text-secondary small">Yıldızlara tıklayın veya basılı tutup sürükleyin (Sıfırlamak için en
+                            sola çekin)</span>
+                        </div>
+
+                        <div class="row g-2">
+                            @foreach (var c in criteriaList)
+                            {
+                                string formattedVal = c.Val.HasValue ? c.Val.Value.ToString("0.0",
+                            System.Globalization.CultureInfo.InvariantCulture) : "";
+                                <div class="col-md-6">
+                                    <div class="p-2 px-3 rounded border border-secondary border-opacity-25 d-flex justify-content-between align-items-center gap-2"
+                                         style="background: #121316;">
+                                        <div class="d-flex align-items-center gap-2" style="min-width: 0;" data-bs-toggle="tooltip"
+                                             data-bs-placement="top" title="@c.Hint">
+                                            <span class="fw-semibold text-white small text-truncate">@c.Title</span>
+                                            <i class="fa-solid fa-circle-info text-secondary small" style="cursor: help;"></i>
+                                        </div>
+                                        <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                            <input type="hidden" name="@c.Key" class="criteria-score-input" value="@formattedVal" />
+                                            <div class="star-drag-bar d-flex align-items-center gap-1 select-none"
+                                                 data-score="@formattedVal"
+                                                 style="cursor: pointer; touch-action: none; padding: 4px 2px;">
+                                                @for (int s = 1; s <= 5; s++)
+                                                {
+                                                    <span class="star-slot d-inline-block" data-index="@s"
+                                                          style="font-size: 1.15rem; width: 20px; text-align: center; pointer-events: none;">
+                                                        <i class="fa-regular fa-star text-secondary"></i>
+                                                    </span>
+                                                }
+                                            </div>
+                                            <span class="fw-bold text-warning small text-end criteria-val-text"
+                                                  style="min-width: 28px;">
+                                                @(c.Val.HasValue ? c.Val.Value.ToString("0.0") : "")
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+
+                    @* Dinamik Çoklu Replik ve Sahne Satırları *@
+                    <div class="mb-4">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <label class="form-label small fw-bold text-white mb-0">
+                                <i class="bi bi-chat-quote text-warning me-1"></i>Unutulmaz Replikler &amp; Sahneler
+                            </label>
+                            <button type="button" id="btnAddQuoteRow" class="btn btn-outline-warning btn-sm">
+                                <i class="bi bi-plus-lg me-1"></i>Replik Ekle
+                            </button>
+                        </div>
+
+                        <input type="hidden" name="memorableQuote" id="memorableQuoteJsonInput" value="@Model.MemorableQuote" />
+                        <div id="quoteRowsContainer" class="d-flex flex-column gap-2"></div>
+                    </div>
+
+                    @* Kısa Özet ve Zengin Metin İnceleme Alanı *@
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-white mb-1">
+                            <i class="bi bi-card-text text-warning me-1"></i>Kısa Özet
+                        </label>
+                        <textarea name="shortSummary" rows="4" class="form-control journal-focus" style="resize: vertical;"
+                                  placeholder="Filmin konusu...">@Model.ShortSummary</textarea>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label small fw-bold text-white mb-1">
+                            <i class="bi bi-pencil-square text-warning me-1"></i>İnceleme
+                        </label>
+
+                        <div class="rounded border border-secondary border-opacity-50 overflow-hidden" style="background: #121316;">
+                            <div
+                                class="d-flex flex-wrap align-items-center gap-1 p-2 border-bottom border-secondary border-opacity-25 bg-dark">
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="bold" title="Kalın">
+                                    <i class="fa-solid fa-bold"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="italic" title="İtalik">
+                                    <i class="fa-solid fa-italic"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="underline" title="Altı Çizili">
+                                    <i class="fa-solid fa-underline"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="strikeThrough" title="Üstü Çizili">
+                                    <i class="fa-solid fa-strikethrough"></i>
+                                </button>
+                                <div class="vr bg-secondary mx-1"></div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="formatBlock" data-val="H5" title="Alt Başlık">
+                                    <i class="fa-solid fa-heading"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="insertUnorderedList" title="Madde İşaretli Liste">
+                                    <i class="fa-solid fa-list-ul"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="insertOrderedList" title="Numaralı Liste">
+                                    <i class="fa-solid fa-list-ol"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="formatBlock" data-val="BLOCKQUOTE" title="Alıntı Bloğu">
+                                    <i class="fa-solid fa-quote-right"></i>
+                                </button>
+                                <div class="vr bg-secondary mx-1"></div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm text-white rich-cmd-btn"
+                                        data-cmd="removeFormat" title="Biçimlendirmeyi Temizle">
+                                    <i class="fa-solid fa-eraser"></i>
+                                </button>
+                            </div>
+
+                            <div id="reviewRichEditor" contenteditable="true" class="p-3 text-white"
+                                 style="min-height: 210px; max-height: 550px; overflow-y: auto; resize: vertical; outline: none; line-height: 1.65;"
+                                 data-placeholder="Bu film size ne hissettirdi? ...">@Html.Raw(Model.PersonalReview)</div>
+                        </div>
+                        <textarea name="personalReview" id="personalReviewHidden" class="d-none">@Model.PersonalReview</textarea>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Details" asp-route-id="@Model.Id"
+                           class="btn btn-outline-secondary text-white px-4">Vazgeç</a>
+                        <button type="submit" class="btn btn-warning fw-semibold text-dark px-4">
+                            <i class="bi bi-check2-circle me-1"></i>Kaydet
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            @section Scripts {
+                <style>
+                    .journal-focus:focus {
+                        border-color: #ffc107 !important;
+                        box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25) !important;
+                    }
+
+                    .btn-check:checked+.mood-pill-label {
+                        background-color: var(--movie-accent);
+                        border-color: var(--movie-accent);
+                        color: #0d1612;
+                        font-weight: 700;
+                    }
+
+                    #reviewRichEditor:empty:before {
+                        content: attr(data-placeholder);
+                        color: #6c757d;
+                        pointer-events: none;
+                    }
+
+                    #reviewRichEditor blockquote {
+                        border-left: 3px solid #ffc107;
+                        padding-left: 12px;
+                        margin: 8px 0;
+                        color: #cbd5e1;
+                        font-style: italic;
+                    }
+
+                    .select-none {
+                        user-select: none;
+                        -webkit-user-select: none;
+                    }
+                </style>
+                <script src="~/js/journal-editor.js" asp-append-version="true"></script>
+            }

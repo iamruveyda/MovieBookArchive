@@ -1,0 +1,399 @@
+@*
+ * Dosya Adı: Views/Movie/Details.cshtml
+ * Açıklama: Seçilen filmin salt-okunur dijital ajanda ve künye görüntüleme sayfasıdır.
+ *           Sol sütunda çoklu afiş galerisi, genel ortalama puan ve teknik künye;
+ *           sağ sütunda ise izleme bilgileri, konum yönlendirmesi, etiketler, kriter
+ *           yıldızları, replik/sahne kartları ve zengin metin incelemesi sergilenir.
+ *@
+
+@model MovieBookArchive.Models.Movie
+@{
+    ViewData["Title"] = $"{Model.OriginalTitle} - Film Ajandası";
+    int entryNumber = ViewBag.EntryNumber is int num ? num : Model.Id;
+    var orderedPosters = Model.MediaImages.OrderByDescending(i => i.IsPrimary).ThenBy(i => i.Id).ToList();
+    var selectedMoods = (Model.MoodTags ?? "").Split(", ", StringSplitOptions.RemoveEmptyEntries).ToList();
+    var personalTagList = (Model.PersonalTags ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(t =>
+t.Trim()).Where(t => !string.IsNullOrEmpty(t)).ToList();
+
+    var criteriaList = new[]
+    {
+        new { Title = "Senaryo / Hikâye", Val = Model.ScoreStory },
+        new { Title = "Oyunculuk", Val = Model.ScoreActing },
+        new { Title = "Yönetmenlik", Val = Model.ScoreDirecting },
+        new { Title = "Görsel / Sinematografi", Val = Model.ScoreCinematography },
+        new { Title = "Müzik / Ses", Val = Model.ScoreMusic },
+        new { Title = "Kurgu / Tempo", Val = Model.ScoreEditing },
+        new { Title = "Diyalog", Val = Model.ScoreDialogue },
+        new { Title = "Duygusal Etki", Val = Model.ScoreEmotion }
+    };
+
+    var ratedCriteria = criteriaList.Where(c => c.Val.HasValue && c.Val.Value > 0).ToList();
+    bool hasAnyJournalData = Model.OverallRating.HasValue || !string.IsNullOrEmpty(Model.WatchedDate) ||
+                             !string.IsNullOrEmpty(Model.WatchedPlace) || !string.IsNullOrEmpty(Model.WatchedWith) ||
+                             !string.IsNullOrEmpty(Model.RecommendTo) || !string.IsNullOrEmpty(Model.LocationAddress) ||
+                             selectedMoods.Any() || personalTagList.Any() || !string.IsNullOrEmpty(Model.FavoriteCharacter) ||
+                             !string.IsNullOrEmpty(Model.MemorableQuote) || !string.IsNullOrEmpty(Model.ShortSummary) ||
+                             !string.IsNullOrEmpty(Model.PersonalReview);
+}
+
+@* Üst navigasyon ve arşive eklenme zamanı bilgisi *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <a asp-action="Index" class="btn btn-outline-secondary btn-sm text-white">
+        <i class="bi bi-arrow-left me-1"></i>Filmlerime Dön
+    </a>
+    <div class="d-flex align-items-center gap-2">
+        @if (Model.CreatedAt.HasValue)
+        {
+            <span class="badge bg-dark border border-secondary text-secondary px-3 py-2">
+                <i class="bi bi-clock-history me-1"></i>Eklenme: @Model.CreatedAt.Value.ToString("dd.MM.yyyy HH:mm")
+            </span>
+        }
+        <span class="badge bg-movie-accent-soft px-3 py-2">Kişisel Film Arşivim</span>
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+}
+
+<div class="archive-card p-4 overflow-hidden">
+    <div class="row g-4">
+        @* Sol Sütun: Çoklu Afiş Galerisi, Genel Puan ve Teknik Künye Bilgileri *@
+        <div class="col-md-4 col-lg-3">
+            <div class="rounded overflow-hidden border border-secondary border-opacity-25 mb-3"
+                 style="aspect-ratio: 2/3; background: #121316;">
+                @if (orderedPosters.Count > 1)
+                {
+                    <div id="journalPosterCarousel" class="carousel slide h-100" data-bs-interval="false">
+                        <div class="carousel-inner h-100">
+                            @for (int i = 0; i < orderedPosters.Count; i++)
+                            {
+                                <div class="carousel-item h-100 @(i == 0 ? "active" : "")">
+                                    <img src="@orderedPosters[i].ImagePath" alt="@Model.OriginalTitle"
+                                         class="w-100 h-100 object-fit-cover" />
+                                </div>
+                            }
+                        </div>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#journalPosterCarousel"
+                                data-bs-slide="prev" style="width: 22%;">
+                            <span class="carousel-control-prev-icon"></span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#journalPosterCarousel"
+                                data-bs-slide="next" style="width: 22%;">
+                            <span class="carousel-control-next-icon"></span>
+                        </button>
+                    </div>
+                }
+                else if (orderedPosters.Count == 1)
+                {
+                    <img src="@orderedPosters[0].ImagePath" alt="@Model.OriginalTitle"
+                         class="w-100 h-100 object-fit-cover" />
+                }
+                else if (!string.IsNullOrEmpty(Model.CoverImage))
+                {
+                    <img src="@Model.CoverImage" alt="@Model.OriginalTitle" class="w-100 h-100 object-fit-cover" />
+                }
+                else
+                {
+                    <div
+                        class="w-100 h-100 d-flex flex-column justify-content-center align-items-center text-secondary p-3 text-center">
+                        <i class="bi bi-film display-4 text-movie-accent mb-2"></i>
+                        <span class="small">@Model.OriginalTitle</span>
+                    </div>
+                }
+            </div>
+
+            <div class="p-3 rounded border border-secondary border-opacity-25 mb-3 text-center"
+                 style="background: #121316;">
+                <span class="text-secondary small d-block mb-1">Genel Film Puanı</span>
+                @if (Model.OverallRating.HasValue)
+                {
+                    <div class="display-6 fw-bold text-warning">@Model.OverallRating.Value.ToString("0.0")</div>
+                    <small class="text-secondary">@ratedCriteria.Count kriter ortalaması (5 üzerinden)</small>
+                }
+                else
+                {
+                    <div class="fw-semibold text-secondary py-2">Henüz puanlanmadı</div>
+                }
+            </div>
+
+            <div class="small text-secondary">
+                @if (!string.IsNullOrWhiteSpace(Model.SeriesName))
+                {
+                    <div class="mb-1">
+                        <strong class="text-white">Seri:</strong>
+                        <a asp-action="Index" asp-route-searchType="SERIES" asp-route-search="@Model.SeriesName"
+                           class="text-movie-accent text-decoration-none" title="Bu serideki tüm filmleri gör">
+                            @Model.SeriesName@(Model.SeriesNo.HasValue ? $" #{Model.SeriesNo}" : "")
+                        </a>
+                    </div>
+                }
+                <div class="mb-1"><strong class="text-white">Yapım Yılı:</strong> @(Model.ReleaseYear?.ToString() ??
+                            "-")</div>
+                    <div class="mb-1"><strong class="text-white">Film Türü:</strong> @(Model.MovieGenre ?? "-")</div>
+                    <div class="mb-1"><strong class="text-white">Ülke:</strong> @(Model.Country ?? "-")</div>
+                    <div class="mb-1"><strong class="text-white">Yapım Şirketi:</strong> @(Model.ProductionCompany ?? "-")
+                    </div>
+                    @if (Model.Category != null)
+                    {
+                        <div><strong class="text-white">Koleksiyon:</strong> <span
+                            class="text-movie-accent">@Model.Category.Name</span></div>
+                        }
+                    </div>
+                </div>
+
+                @* Sağ Sütun: Kişisel İzleme Ajandası İçeriği *@
+                <div class="col-md-8 col-lg-9">
+                    <div
+                        class="d-flex flex-wrap justify-content-between align-items-start gap-2 pb-3 mb-4 border-bottom border-secondary border-opacity-25">
+                        <div>
+                            <h3 class="fw-bold text-white mb-0">@Model.OriginalTitle</h3>
+                            @if (!string.IsNullOrEmpty(Model.LocalTitle))
+                            {
+                                <span class="text-secondary small">@Model.LocalTitle</span>
+                            }
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <a asp-action="EditJournal" asp-route-id="@Model.Id"
+                               class="btn btn-warning btn-sm fw-semibold text-dark px-3">
+                                <i class="bi bi-pencil-square me-1"></i>Ajandamı Düzenle
+                            </a>
+                            <span class="badge bg-dark border border-secondary text-movie-accent fs-6">@entryNumber.
+                                Kayıt</span>
+                            </div>
+                        </div>
+
+                        @if (!hasAnyJournalData)
+                        {
+                            <div class="p-5 rounded border border-secondary border-opacity-25 text-center" style="background: #121316;">
+                                <i class="bi bi-journal-plus display-4 text-warning d-block mb-3 opacity-75"></i>
+                                <h5 class="text-white mb-2">Bu Film İçin Henüz Ajanda Kaydı Oluşturulmamış</h5>
+                                <p class="text-secondary small mb-3">İzleme detaylarınızı, kriter puanlarınızı, unutulmaz replikleri ve
+                                    incelemenizi ekleyebilirsiniz.</p>
+                                    <a asp-action="EditJournal" asp-route-id="@Model.Id" class="btn btn-warning fw-semibold text-dark px-4">
+                                        <i class="bi bi-pencil-square me-1"></i>Ajandamı Düzenle
+                                    </a>
+                                </div>
+                            }
+            else
+                            {
+                                <div class="row g-2 mb-4">
+                                    <div class="col-6 col-md-3">
+                                        <div class="p-2 px-3 rounded border border-secondary border-opacity-25 h-100"
+                                             style="background: #121316;">
+                                            <span class="text-secondary d-block" style="font-size: 0.72rem;">İzleme Tarihi</span>
+                                            <strong class="text-white small">@(string.IsNullOrEmpty(Model.WatchedDate) ? "Belirtilmedi" :
+                                                                            Model.WatchedDate)</strong>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3">
+                                            <div class="p-2 px-3 rounded border border-secondary border-opacity-25 h-100"
+                                                 style="background: #121316;">
+                                                <span class="text-secondary d-block" style="font-size: 0.72rem;">Nerede İzledim</span>
+                                                <strong class="text-white small">@(string.IsNullOrEmpty(Model.WatchedPlace) ? "Belirtilmedi" :
+                                                                                Model.WatchedPlace)</strong>
+                                                </div>
+                                            </div>
+                                            <div class="col-6 col-md-3">
+                                                <div class="p-2 px-3 rounded border border-secondary border-opacity-25 h-100"
+                                                     style="background: #121316;">
+                                                    <span class="text-secondary d-block" style="font-size: 0.72rem;">Kiminle İzledim</span>
+                                                    <strong class="text-white small">@(string.IsNullOrEmpty(Model.WatchedWith) ? "Belirtilmedi" :
+                                                                                    Model.WatchedWith)</strong>
+                                                    </div>
+                                                </div>
+                                                <div class="col-6 col-md-3">
+                                                    <div class="p-2 px-3 rounded border border-secondary border-opacity-25 h-100"
+                                                         style="background: #121316;">
+                                                        <span class="text-secondary d-block" style="font-size: 0.72rem;">Kim Önerdi</span>
+                                                        <strong class="text-white small">@(string.IsNullOrEmpty(Model.RecommendTo) ? "Belirtilmedi" :
+                                                                                        Model.RecommendTo)</strong>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @if (!string.IsNullOrEmpty(Model.LocationAddress) || !string.IsNullOrEmpty(Model.FavoriteCharacter))
+                                                {
+                                                    <div class="row g-2 mb-4">
+                                                        @if (!string.IsNullOrEmpty(Model.LocationAddress))
+                                                        {
+                                                            <div class="col-md-7">
+                                                                <div class="p-2 px-3 rounded border border-secondary border-opacity-25 d-flex justify-content-between align-items-center gap-2"
+                                                                     style="background: #121316;">
+                                                                    <div class="text-truncate small">
+                                                                        <i class="fa-solid fa-location-dot text-danger me-2"></i>
+                                                                        <span class="text-white">@Model.LocationAddress</span>
+                                                                    </div>
+                                                                    <button type="button" class="btn btn-outline-info btn-sm flex-shrink-0 btn-open-map-direct"
+                                                                            data-addr="@Model.LocationAddress">
+                                                                        <i class="fa-solid fa-map-location-dot me-1"></i>Haritada Aç
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        }
+                                                        @if (!string.IsNullOrEmpty(Model.FavoriteCharacter))
+                                                        {
+                                                            <div class="col-md-5">
+                                                                <div class="p-2 px-3 rounded border border-secondary border-opacity-25 small h-100 d-flex align-items-center"
+                                                                     style="background: #121316;">
+                                                                    <span class="text-secondary me-2">Favori Karakter:</span>
+                                                                    <strong class="text-white">@Model.FavoriteCharacter</strong>
+                                                                </div>
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                }
+
+                                                @if (selectedMoods.Any() || personalTagList.Any())
+                                                {
+                                                    <div class="d-flex flex-wrap gap-2 mb-4">
+                                                        @foreach (var mood in selectedMoods)
+                                                        {
+                                                            <span class="badge rounded-pill bg-movie-accent-soft px-3 py-2 fw-normal"
+                                                                  style="font-size: 0.82rem;">@mood</span>
+                                                        }
+                                                        @foreach (var tag in personalTagList)
+                                                        {
+                                                            <a asp-action="Index" asp-route-personalTag="@tag"
+                                                               class="badge rounded-pill bg-dark border border-secondary text-warning text-decoration-none px-3 py-2 fw-normal"
+                                                               style="font-size: 0.82rem;">#@tag</a>
+                                                        }
+                                                    </div>
+                                                }
+
+                                                @if (ratedCriteria.Any())
+                                                {
+                                                    <div class="mb-4">
+                                                        <h6 class="fw-bold text-white small mb-2"><i class="fa-solid fa-star text-warning me-1"></i>Kriter
+                                                            Puanları</h6>
+                                                            <div class="row g-2">
+                                                                @foreach (var rc in ratedCriteria)
+                                                                {
+                                                                    double sVal = rc.Val!.Value;
+                                                                    <div class="col-md-6">
+                                                                        <div class="p-2 px-3 rounded border border-secondary border-opacity-25 d-flex justify-content-between align-items-center"
+                                                                             style="background: #121316;">
+                                                                            <span class="small text-white">@rc.Title</span>
+                                                                            <div class="d-flex align-items-center gap-2">
+                                                                                <div class="text-warning small">
+                                                                                    @for (int i = 1; i <= 5; i++)
+                                                                                    {
+                                                                                        if (sVal >= i)
+                                                                                        {
+                                                                                            <i class="fa-solid fa-star"></i>
+                                                                                        }
+                                                                                        else if (sVal >= i - 0.5)
+                                                                                        {
+
+                                                                                            <i class="fa-solid fa-star-half-stroke"></i>
+                                                                                        }
+                                                                                        else
+                                                                                        {
+
+                                                                                            <i class="fa-regular fa-star text-secondary"></i>
+                                                                                        }
+                                                                                    }
+                                                                                </div>
+                                                                                <span class="fw-bold text-warning small">@sVal.ToString("0.0")</span>
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                    }
+
+                                                    @if (!string.IsNullOrEmpty(Model.MemorableQuote))
+                                                    {
+                                                        <div class="mb-4">
+                                                            <h6 class="fw-bold text-white small mb-2"><i
+                                                                class="bi bi-chat-quote text-movie-accent me-1"></i>Unutulmaz Replikler &amp; Sahneler</h6>
+                                                                <input type="hidden" id="readQuotesRawJson" value="@Model.MemorableQuote" />
+                                                                <div id="readModeQuotesList" class="d-flex flex-column gap-2"></div>
+                                                            </div>
+                                                        }
+
+                                                        @if (!string.IsNullOrEmpty(Model.ShortSummary))
+                                                        {
+                                                            <div class="mb-4">
+                                                                <h6 class="fw-bold text-white small mb-2"><i class="bi bi-card-text text-movie-accent me-1"></i>Kısa
+                                                                    Özet</h6>
+                                                                    <div class="p-3 rounded border border-secondary border-opacity-25 text-light small"
+                                                                         style="background: #121316; white-space: pre-line; line-height: 1.65;">@Model.ShortSummary</div>
+                                                                </div>
+                                                            }
+
+                                                            @if (!string.IsNullOrEmpty(Model.PersonalReview))
+                                                            {
+                                                                <div class="mb-2">
+                                                                    <h6 class="fw-bold text-white small mb-2"><i
+                                                                        class="bi bi-journal-text text-movie-accent me-1"></i>Kişisel İncelemem</h6>
+                                                                        <div class="p-3 rounded border border-secondary border-opacity-25 text-white rich-review-output"
+                                                                             style="background: #121316; line-height: 1.7;">
+                                                                            @Html.Raw(Model.PersonalReview)
+                                                                        </div>
+                                                                    </div>
+                                                                }
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @section Scripts {
+                                                    <style>
+                                                        .rich-review-output blockquote {
+                                                            border-left: 3px solid #ffc107;
+                                                            padding-left: 12px;
+                                                            margin: 8px 0;
+                                                            color: #cbd5e1;
+                                                            font-style: italic;
+                                                        }
+                                                    </style>
+                                                    <script>
+                                                        // JSON formatındaki replik/sahne kayıtlarını ayrıştırarak listeler ve harita bağlantılarını açar
+                                                        $(function () {
+                                                            const raw = $('#readQuotesRawJson').val();
+                                                            if (raw) {
+                                                                let items = [];
+                                                                try {
+                                                                    const parsed = JSON.parse(raw);
+                                                                    items = Array.isArray(parsed) ? parsed : [{ type: 'QUOTE', text: raw }];
+                                                                } catch {
+                                                                    items = [{ type: 'QUOTE', text: raw }];
+                                                                }
+
+                                                                const $list = $('#readModeQuotesList').empty();
+                                                                items.forEach(item => {
+                                                                    if (!item.text) return;
+                                                                    const badgeLabel = item.type === 'SCENE' ? 'Sahne' : 'Replik';
+                                                                    const safeText = $('<div>').text(item.text).html();
+                                                                    const textHtml = item.type === 'SCENE'
+                                                                        ? `<span class="fst-italic">${safeText}</span>`
+                                                                        : `<span class="fst-italic">"${safeText}"</span>`;
+                                                                    const meta = [
+                                                                        item.speaker ? $('<div>').text(item.speaker).html() : null,
+                                                                        item.time ? $('<div>').text(item.time).html() : null
+                                                                    ].filter(Boolean);
+                                                                    const metaHtml = meta.length ? `<span class="text-secondary small"> · ${meta.join(' · ')}</span>` : '';
+
+                                                                    $list.append(`
+                                                                            <div class="p-2 px-3 rounded border border-secondary border-opacity-25 text-white small" style="background: #121316;">
+                                                                                <span class="badge bg-dark border border-secondary text-secondary me-2">${badgeLabel}</span>${textHtml}${metaHtml}
+                                                                            </div>
+                                                                        `);
+                                                                });
+                                                            }
+
+                                                            $('.btn-open-map-direct').click(function () {
+                                                                const addr = ($(this).data('addr') || '').toString().trim();
+                                                                if (!addr) return;
+                                                                if (addr.startsWith('http://') || addr.startsWith('https://')) {
+                                                                    window.open(addr, '_blank');
+                                                                } else {
+                                                                    window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`, '_blank');
+                                                                }
+                                                            });
+                                                        });
+                                                    </script>
+                                                }

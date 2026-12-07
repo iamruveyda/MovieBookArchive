@@ -1,0 +1,628 @@
+@*
+ * Dosya Adı: Views/Home/_AgendaHome.cshtml
+ * Açıklama: Oturum açmış kullanıcılar için kişisel ajanda panosudur. Rastgele replik/alıntı
+ *           kutusu, son eklenen eserler, etkileşimli Türkçe takvim, "Geçen Yıl Bugün" kartı,
+ *           tıklanabilir dönem kırılım tablosu ve 12 aylık çubuk grafiği içerir.
+ *@
+
+@using MovieBookArchive.Models
+@{
+    var headerTitle = ViewBag.CurrentHeaderTitle as string ?? DateTime.Today.ToString("MMMM yyyy");
+    int currentYear = ViewBag.CurrentYear is int cy ? cy : DateTime.Today.Year;
+
+    var latestMovie = ViewBag.LatestMovie as Movie;
+    var latestMoviePoster = ViewBag.LatestMoviePoster as string;
+    var latestBook = ViewBag.LatestBook as Book;
+    var latestBookCover = ViewBag.LatestBookCover as string;
+
+    int monthMovies = ViewBag.MonthMovieCount is int mm ? mm : 0;
+    int monthBooks = ViewBag.MonthBookCount is int mb ? mb : 0;
+    int monthNotes = ViewBag.MonthNoteCount is int mn ? mn : 0;
+
+    int yearMovies = ViewBag.YearMovieCount is int ym ? ym : 0;
+    int yearBooks = ViewBag.YearBookCount is int yb ? yb : 0;
+    int yearNotes = ViewBag.YearNoteCount is int yn ? yn : 0;
+
+    int allMovies = ViewBag.AllMovieCount is int am ? am : 0;
+    int allBooks = ViewBag.AllBookCount is int ab ? ab : 0;
+    int allNotes = ViewBag.AllNoteCount is int an ? an : 0;
+
+    var monthlyMovieCounts = ViewBag.MonthlyMovieCounts as int[] ?? new int[12];
+    var monthlyBookCounts = ViewBag.MonthlyBookCounts as int[] ?? new int[12];
+    int maxBarValue = Math.Max(1, Math.Max(monthlyMovieCounts.Max(), monthlyBookCounts.Max()));
+
+    var recentMovies = ViewBag.RecentMovies as List<Movie> ?? new List<Movie>();
+    var recentBooks = ViewBag.RecentBooks as List<Book> ?? new List<Book>();
+
+    var shortMonths = new[] { "Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara" };
+}
+
+@* Üst el yazısı ay/yıl başlığı ve hızlı ekleme kısayolları *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <h1 class="mb-0 text-agenda-accent"
+        style="font-family: 'Caveat', cursive; font-size: 3.1rem; letter-spacing: 0.5px;">
+        @headerTitle
+    </h1>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <a asp-controller="Movie" asp-action="Index"
+           class="btn btn-movie-accent btn-sm fw-semibold text-decoration-none">
+            <i class="bi bi-plus-lg me-1"></i>Film Ekle
+        </a>
+        <a asp-controller="Book" asp-action="Index" class="btn btn-book-accent btn-sm fw-semibold text-decoration-none">
+            <i class="bi bi-plus-lg me-1"></i>Kitap Ekle
+        </a>
+    </div>
+</div>
+
+@* 1. Satır: Günün Repliği/Sözü, Son Eklenen Kapaklar ve Etkileşimli Türkçe Mini Takvim *@
+<div class="row g-3 mb-4">
+    <div class="col-lg-5">
+        <div id="dailyQuoteCard" class="archive-card p-4 h-100 d-flex flex-column justify-content-between"
+             style="border-left: 4px solid var(--movie-accent);">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span id="dailyQuoteBadge" class="badge bg-movie-accent-soft">
+                    <i class="bi bi-chat-quote me-1"></i>Günün Repliği
+                </span>
+                <div class="btn-group btn-group-sm">
+                    <button type="button" id="btnShowMovieQuote"
+                            class="btn btn-outline-secondary btn-sm text-white py-0 px-2" title="Film Repliği">
+                        <i class="bi bi-film"></i>
+                    </button>
+                    <button type="button" id="btnShowBookQuote"
+                            class="btn btn-outline-secondary btn-sm text-white py-0 px-2" title="Kitap Alıntısı">
+                        <i class="bi bi-book"></i>
+                    </button>
+                    <button type="button" id="btnShuffleQuote"
+                            class="btn btn-outline-secondary btn-sm text-white py-0 px-2" title="Yeni Alıntı">
+                        <i class="bi bi-arrow-repeat"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="my-auto py-3 text-center position-relative">
+                <i class="bi bi-quote d-block mx-auto mb-1 text-agenda-accent"
+                   style="font-size: 2.8rem; opacity: 0.22; line-height: 1;"></i>
+                <blockquote id="dailyQuoteText" class="fs-5 fst-italic text-white mb-2 px-2" style="line-height: 1.55;">
+                    Henüz ajandanıza replik veya alıntı eklenmemiş.
+                </blockquote>
+                <div id="dailyQuoteSource" class="small text-secondary fw-semibold"></div>
+            </div>
+
+            <div class="text-end">
+                <a id="dailyQuoteLink" href="#" class="small text-decoration-none text-movie-accent d-none">Ajandaya Git
+                    →</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-3">
+            <div class="archive-card p-3 h-100 d-flex flex-column justify-content-between">
+                <span class="text-secondary small fw-semibold mb-2">
+                    <i class="bi bi-clock-history text-agenda-accent me-1"></i>Son Eklenenler
+                </span>
+                <div class="row g-2 my-auto">
+                    <div class="col-6">
+                        @if (latestMovie != null)
+                        {
+                            <a asp-controller="Movie" asp-action="Details" asp-route-id="@latestMovie.Id"
+                               class="text-decoration-none d-block">
+                                <div class="rounded overflow-hidden border border-secondary border-opacity-25 mb-1"
+                                     style="aspect-ratio: 2/3; background: #121316;">
+                                    @if (!string.IsNullOrEmpty(latestMoviePoster))
+                                    {
+                                        <img src="@latestMoviePoster" alt="@latestMovie.OriginalTitle"
+                                             class="w-100 h-100 object-fit-cover" />
+                                    }
+                                    else
+                                    {
+                                        <div class="w-100 h-100 poster-fallback-movie"></div>
+                                    }
+                                </div>
+                                <div class="text-truncate text-white" style="font-size: 0.74rem;">@latestMovie.OriginalTitle
+                                </div>
+                            </a>
+                        }
+                        else
+                        {
+                            <div class="rounded border border-secondary border-opacity-25 d-flex align-items-center justify-content-center text-secondary small"
+                                 style="aspect-ratio: 2/3; background: #121316;">Film yok</div>
+                        }
+                    </div>
+                    <div class="col-6">
+                        @if (latestBook != null)
+                        {
+                            <a asp-controller="Book" asp-action="Details" asp-route-id="@latestBook.Id"
+                               class="text-decoration-none d-block">
+                                <div class="rounded overflow-hidden border border-secondary border-opacity-25 mb-1"
+                                     style="aspect-ratio: 2/3; background: #121316;">
+                                    @if (!string.IsNullOrEmpty(latestBookCover))
+                                    {
+                                        <img src="@latestBookCover" alt="@latestBook.Title" class="w-100 h-100 object-fit-cover" />
+                                    }
+                                    else
+                                    {
+                                        <div class="w-100 h-100 poster-fallback-book"></div>
+                                    }
+                                </div>
+                                <div class="text-truncate text-white" style="font-size: 0.74rem;">@latestBook.Title</div>
+                            </a>
+                        }
+                        else
+                        {
+                            <div class="rounded border border-secondary border-opacity-25 d-flex align-items-center justify-content-center text-secondary small"
+                                 style="aspect-ratio: 2/3; background: #121316;">Kitap yok</div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-3 h-100 d-flex flex-column justify-content-between">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <button type="button" id="calPrevMonth" class="btn btn-outline-secondary btn-sm py-0 px-2 text-white">
+                        <i class="bi bi-chevron-left"></i>
+                    </button>
+                    <span id="calMonthYearLabel" class="fw-bold text-agenda-accent small"></span>
+                    <button type="button" id="calNextMonth" class="btn btn-outline-secondary btn-sm py-0 px-2 text-white">
+                        <i class="bi bi-chevron-right"></i>
+                    </button>
+                </div>
+
+                <div id="miniCalendarGrid" class="mb-2"></div>
+
+                <div id="calendarDayDetailBox"
+                     class="p-2 rounded border border-secondary border-opacity-25 small text-secondary"
+                     style="background: #121316; min-height: 44px;">
+                    <span class="d-inline-block rounded-circle me-1"
+                          style="width: 8px; height: 8px; background: var(--movie-accent);"></span>Film
+                    <span class="d-inline-block rounded-circle ms-2 me-1"
+                          style="width: 8px; height: 8px; background: var(--book-accent);"></span>Kitap — Güne tıklayın
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Geçen Yıl Bugün Anı Şeridi (Yalnızca 1 yıl önce aynı gün kayıt varsa JS ile görünür olur) *@
+    <div id="lastYearTodayCard" class="archive-card p-3 mb-4 d-none" style="border-left: 4px solid var(--agenda-accent);">
+        <div class="d-flex align-items-center gap-2 small">
+            <i class="bi bi-clock-history text-agenda-accent fs-5"></i>
+            <div>
+                <strong class="text-agenda-accent">@ViewBag.LastYearNumber yılında bugün:</strong>
+                <span id="lastYearTodayContent" class="text-white ms-1"></span>
+            </div>
+        </div>
+    </div>
+
+    @* 2. Satır: Sayılarla Arşivim (Tıklanabilir Dönem Detayı) ve 12 Aylık Çubuk Grafik *@
+    <div class="row g-3 mb-4">
+        <div class="col-lg-5">
+            <div class="archive-card p-3 h-100 d-flex flex-column justify-content-between">
+                <div>
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <h6 class="fw-bold text-white small mb-0">
+                            <i class="bi bi-archive text-agenda-accent me-1"></i>Sayılarla Arşivim
+                        </h6>
+                        <span class="text-secondary" style="font-size: 0.7rem;">Detay için satıra tıklayın</span>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table table-dark table-hover table-sm align-middle text-center mb-2">
+                            <thead>
+                                <tr class="text-secondary small">
+                                    <th class="text-start">Dönem</th>
+                                    <th class="text-movie-accent">Film</th>
+                                    <th class="text-book-accent">Kitap</th>
+                                    <th class="text-agenda-accent">Ajandaya Yazılanlar</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr class="archive-period-row" data-period="MONTH" style="cursor: pointer;">
+                                    <td class="text-start fw-semibold text-white">
+                                        <i class="bi bi-chevron-right period-chevron small text-secondary me-1"></i>Bu Ay
+                                    </td>
+                                    <td class="fw-bold text-white">@monthMovies</td>
+                                    <td class="fw-bold text-white">@monthBooks</td>
+                                    <td class="text-agenda-accent fw-semibold">@monthNotes</td>
+                                </tr>
+                                <tr class="archive-period-row" data-period="YEAR" style="cursor: pointer;">
+                                    <td class="text-start fw-semibold text-white">
+                                        <i class="bi bi-chevron-right period-chevron small text-secondary me-1"></i>Bu Yıl
+                                        (@currentYear)
+                                    </td>
+                                    <td class="fw-bold text-white">@yearMovies</td>
+                                    <td class="fw-bold text-white">@yearBooks</td>
+                                    <td class="text-agenda-accent fw-semibold">@yearNotes</td>
+                                </tr>
+                                <tr class="archive-period-row" data-period="ALL" style="cursor: pointer;">
+                                    <td class="text-start fw-semibold text-white">
+                                        <i class="bi bi-chevron-right period-chevron small text-secondary me-1"></i>Tüm
+                                        Zamanlar
+                                    </td>
+                                    <td class="fw-bold text-white">@allMovies</td>
+                                    <td class="fw-bold text-white">@allBooks</td>
+                                    <td class="text-agenda-accent fw-semibold">@allNotes</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                @* Satıra tıklandığında açılan Yerli/Yabancı/Animasyon ve Hedef Kitle alt dağılım paneli *@
+                <div id="archivePeriodDetailPanel" class="p-2 px-3 rounded border border-secondary border-opacity-25 d-none"
+                     style="background: #121316;">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span id="periodDetailTitle" class="fw-bold text-agenda-accent" style="font-size: 0.74rem;"></span>
+                        <button type="button" id="btnClosePeriodDetail" class="btn-close btn-close-white"
+                                style="font-size: 0.55rem;" title="Kapat"></button>
+                    </div>
+                    <div class="row g-2" style="font-size: 0.74rem;">
+                        <div class="col-6">
+                            <div class="text-movie-accent fw-semibold mb-1"><i class="bi bi-film me-1"></i>Film Dağılımı
+                            </div>
+                            <div class="d-flex justify-content-between text-secondary"><span>Yabancı:</span><strong
+                                class="text-white" id="detForeignMovies">0</strong></div>
+                                <div class="d-flex justify-content-between text-secondary"><span>Yerli:</span><strong
+                                    class="text-white" id="detLocalMovies">0</strong></div>
+                                    <div class="d-flex justify-content-between text-secondary"><span>Animasyon:</span><strong
+                                        class="text-white" id="detAnimationMovies">0</strong></div>
+                                    </div>
+                                    <div class="col-6 border-start border-secondary border-opacity-25 ps-3">
+                                        <div class="text-book-accent fw-semibold mb-1"><i class="bi bi-book me-1"></i>Kitap Dağılımı
+                                        </div>
+                                        <div class="d-flex justify-content-between text-secondary"><span>Genel Okur:</span><strong
+                                            class="text-white" id="detGeneralBooks">0</strong></div>
+                                            <div class="d-flex justify-content-between text-secondary"><span>Gençlik:</span><strong
+                                                class="text-white" id="detYouthBooks">0</strong></div>
+                                                <div class="d-flex justify-content-between text-secondary"><span>Çocuk:</span><strong
+                                                    class="text-white" id="detChildrenBooks">0</strong></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="col-lg-7">
+                                    <div class="archive-card p-3 h-100 d-flex flex-column justify-content-between">
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <h6 class="fw-bold text-white small mb-0">
+                                                <i class="bi bi-bar-chart-line text-agenda-accent me-1"></i>Yıl Boyunca (@currentYear)
+                                            </h6>
+                                            <div class="small text-secondary">
+                                                <span class="me-2"><span class="d-inline-block rounded-1 me-1"
+                                                                             style="width: 10px; height: 10px; background: var(--movie-accent);"></span>Film</span>
+                                                    <span><span class="d-inline-block rounded-1 me-1"
+                                                                    style="width: 10px; height: 10px; background: var(--book-accent);"></span>Kitap</span>
+                                                    </div>
+                                                </div>
+
+                                                <div class="d-flex align-items-end justify-content-between gap-1 pt-3 px-1" style="height: 145px;">
+                                                    @for (int i = 0; i < 12; i++)
+                                                    {
+                                                        int mVal = monthlyMovieCounts[i];
+                                                        int bVal = monthlyBookCounts[i];
+                                                        int mHeight = mVal > 0 ? Math.Max(12, (int)Math.Round((double)mVal * 95 / maxBarValue)) : 0;
+                                                        int bHeight = bVal > 0 ? Math.Max(12, (int)Math.Round((double)bVal * 95 / maxBarValue)) : 0;
+
+                                                        <div class="d-flex flex-column align-items-center flex-grow-1">
+                                                            <div class="d-flex align-items-end gap-1 border-bottom border-secondary border-opacity-25 px-1"
+                                                                 style="height: 112px;">
+                                                                <div class="d-flex flex-column align-items-center">
+                                                                    @if (mVal > 0)
+                                                                    {
+                                                                        <span style="font-size: 0.65rem;" class="text-secondary mb-1">@mVal</span>
+                                                                        <div class="rounded-top"
+                                                                             style="width: 9px; height: @(mHeight)px; background: var(--movie-accent);"></div>
+                                                                    }
+                                                                </div>
+                                                                <div class="d-flex flex-column align-items-center">
+                                                                    @if (bVal > 0)
+                                                                    {
+                                                                        <span style="font-size: 0.65rem;" class="text-secondary mb-1">@bVal</span>
+                                                                        <div class="rounded-top"
+                                                                             style="width: 9px; height: @(bHeight)px; background: var(--book-accent);"></div>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                            <span class="text-secondary mt-1" style="font-size: 0.68rem;">@shortMonths[i]</span>
+                                                        </div>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    @* 3. Satır: Son Eklenen Filmler ve Kitaplar Hızlı Erişim Listeleri *@
+                                    <div class="row g-4">
+                                        <div class="col-lg-6">
+                                            <div class="archive-card p-4 h-100">
+                                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                                    <h6 class="fw-bold text-white mb-0"><i class="bi bi-film text-movie-accent me-2"></i>Son Eklenen Filmler
+                                                    </h6>
+                                                    <a asp-controller="Movie" asp-action="Index" class="small text-movie-accent text-decoration-none">Tümü
+                                                        →</a>
+                                                    </div>
+                                                    @if (!recentMovies.Any())
+                                                    {
+                                                        <p class="text-secondary small mb-0">Henüz film eklenmemiş.</p>
+                                                    }
+                                                    else
+                                                    {
+                                                        <div class="list-group list-group-flush">
+                                                            @foreach (var m in recentMovies)
+                                                            {
+                                                                <a asp-controller="Movie" asp-action="Details" asp-route-id="@m.Id"
+                                                                   class="list-group-item list-group-item-action bg-transparent text-white border-secondary border-opacity-25 px-0 py-2 d-flex justify-content-between align-items-center gap-2 text-decoration-none">
+                                                                    <div class="d-flex align-items-center gap-2 text-truncate">
+                                                                        <span class="badge badge-code-Y">@m.PageCode</span>
+                                                                        <span class="fw-semibold text-truncate">@m.OriginalTitle</span>
+                                                                    </div>
+                                                                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                                                        @if (m.OverallRating.HasValue)
+                                                                        {
+                                                                            <span class="text-warning small fw-bold"><i
+                                                                                class="fa-solid fa-star me-1"></i>@m.OverallRating.Value.ToString("0.0")</span>
+                                                                            }
+                                                                            <span class="text-secondary small">@(m.CreatedAt?.ToString("dd.MM.yyyy") ?? "-")</span>
+                                                                        </div>
+                                                                    </a>
+                                                                }
+                                                            </div>
+                                                        }
+                                                    </div>
+                                                </div>
+
+                                                <div class="col-lg-6">
+                                                    <div class="archive-card p-4 h-100">
+                                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                                            <h6 class="fw-bold text-white mb-0"><i class="bi bi-journal-bookmark text-book-accent me-2"></i>Son
+                                                                Eklenen Kitaplar</h6>
+                                                                <a asp-controller="Book" asp-action="Index" class="small text-book-accent text-decoration-none">Tümü
+                                                                    →</a>
+                                                                </div>
+                                                                @if (!recentBooks.Any())
+                                                                {
+                                                                    <p class="text-secondary small mb-0">Henüz kitap eklenmemiş.</p>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <div class="list-group list-group-flush">
+                                                                        @foreach (var b in recentBooks)
+                                                                        {
+                                                                            var bCover = b.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ??
+                                                                    b.CoverImage;
+                                                                            string bAddedText = DateTime.TryParse(b.CreatedAt, out var bCreatedDt)
+                                                                                ? bCreatedDt.ToString("dd.MM.yyyy")
+                                                                                : (string.IsNullOrWhiteSpace(b.CreatedAt) ? "-" : b.CreatedAt);
+
+                                                                            <a asp-controller="Book" asp-action="Details" asp-route-id="@b.Id"
+                                                                               class="list-group-item list-group-item-action bg-transparent text-white border-secondary border-opacity-25 px-0 py-2 d-flex justify-content-between align-items-center gap-3 text-decoration-none">
+                                                                                <div class="d-flex align-items-center gap-2 text-truncate">
+                                                                                    @if (!string.IsNullOrEmpty(bCover))
+                                                                                    {
+                                                                                        <img src="@bCover" alt="@b.Title" class="rounded object-fit-cover flex-shrink-0"
+                                                                                             style="width: 34px; height: 48px;" />
+                                                                                    }
+                                                                                    else
+                                                                                    {
+                                                                                        <div class="rounded border border-secondary border-opacity-25 d-flex align-items-center justify-content-center flex-shrink-0 poster-fallback-book"
+                                                                                             style="width: 34px; height: 48px;">
+                                                                                            <i class="bi bi-book text-book-accent small"></i>
+                                                                                        </div>
+                                                                                    }
+                                                                                    <div class="text-truncate">
+                                                                                        <div class="fw-semibold text-truncate">@b.Title</div>
+                                                                                        @if (!string.IsNullOrEmpty(b.AuthorName))
+                                                                                        {
+                                                                                            <div class="text-secondary small text-truncate">@b.AuthorName</div>
+                                                                                        }
+                                                                                    </div>
+                                                                                </div>
+                                                                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                                                                    @if (b.OverallRating.HasValue)
+                                                                                    {
+                                                                                        <span class="text-warning small fw-bold"><i
+                                                                                            class="fa-solid fa-star me-1"></i>@b.OverallRating.Value.ToString("0.0")</span>
+                                                                                        }
+                                                                                        <span class="text-secondary small">@bAddedText</span>
+                                                                                    </div>
+                                                                                </a>
+                                                                            }
+                                                                        </div>
+                                                                    }
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        <script>
+                                                            // Sunucudan JSON olarak aktarılan alıntı havuzu, takvim etkinlikleri ve dönem istatistiklerini yönetir
+                                                            document.addEventListener('DOMContentLoaded', function () {
+                                                                const movieQuotes = @Html.Raw(ViewBag.MovieQuotesJson ?? "[]");
+                                                                const bookQuotes = @Html.Raw(ViewBag.BookQuotesJson ?? "[]");
+                                                                const calendarEvents = @Html.Raw(ViewBag.CalendarEventsJson ?? "{}");
+                                                                const lastYearItems = @Html.Raw(ViewBag.LastYearTodayJson ?? "[]");
+                                                                const periodDetails = @Html.Raw(ViewBag.PeriodDetailsJson ?? "{}");
+
+                                                                // Sayılarla Arşivim tablosunda dönem satırına tıklandığında alt kırılım panelini açar/kapatır
+                                                                let activePeriodKey = null;
+
+                                                                $('.archive-period-row').click(function () {
+                                                                    const key = $(this).data('period');
+                                                                    const data = periodDetails[key];
+                                                                    if (!data) return;
+
+                                                                    if (activePeriodKey === key) {
+                                                                        activePeriodKey = null;
+                                                                        $('.archive-period-row').removeClass('table-active');
+                                                                        $('.period-chevron').removeClass('bi-chevron-down text-agenda-accent').addClass('bi-chevron-right text-secondary');
+                                                                        $('#archivePeriodDetailPanel').addClass('d-none');
+                                                                        return;
+                                                                    }
+
+                                                                    activePeriodKey = key;
+                                                                    $('.archive-period-row').removeClass('table-active');
+                                                                    $('.period-chevron').removeClass('bi-chevron-down text-agenda-accent').addClass('bi-chevron-right text-secondary');
+
+                                                                    $(this).addClass('table-active');
+                                                                    $(this).find('.period-chevron').removeClass('bi-chevron-right text-secondary').addClass('bi-chevron-down text-agenda-accent');
+
+                                                                    $('#periodDetailTitle').text(`${data.label} — Kategori Dağılımı`);
+                                                                    $('#detForeignMovies').text(data.foreignMovies);
+                                                                    $('#detLocalMovies').text(data.localMovies);
+                                                                    $('#detAnimationMovies').text(data.animationMovies);
+                                                                    $('#detGeneralBooks').text(data.generalBooks);
+                                                                    $('#detYouthBooks').text(data.youthBooks);
+                                                                    $('#detChildrenBooks').text(data.childrenBooks);
+                                                                    $('#archivePeriodDetailPanel').removeClass('d-none');
+                                                                });
+
+                                                                $('#btnClosePeriodDetail').click(function () {
+                                                                    activePeriodKey = null;
+                                                                    $('.archive-period-row').removeClass('table-active');
+                                                                    $('.period-chevron').removeClass('bi-chevron-down text-agenda-accent').addClass('bi-chevron-right text-secondary');
+                                                                    $('#archivePeriodDetailPanel').addClass('d-none');
+                                                                });
+
+                                                                // Rastgele film repliği veya kitap alıntısı kartını seçilen türe göre günceller
+                                                                let currentQuoteType = 'MOVIE';
+
+                                                                function renderQuote(type) {
+                                                                    currentQuoteType = type;
+                                                                    const pool = type === 'BOOK' ? bookQuotes : movieQuotes;
+                                                                    const $card = $('#dailyQuoteCard');
+                                                                    const $badge = $('#dailyQuoteBadge');
+                                                                    const $link = $('#dailyQuoteLink');
+
+                                                                    if (type === 'BOOK') {
+                                                                        $card.css('border-left-color', 'var(--book-accent)');
+                                                                        $badge.removeClass('bg-movie-accent-soft').addClass('bg-book-accent-soft')
+                                                                            .html('<i class="bi bi-chat-quote me-1"></i>Günün Sözü');
+                                                                        $link.removeClass('text-movie-accent').addClass('text-book-accent');
+                                                                    } else {
+                                                                        $card.css('border-left-color', 'var(--movie-accent)');
+                                                                        $badge.removeClass('bg-book-accent-soft').addClass('bg-movie-accent-soft')
+                                                                            .html('<i class="bi bi-chat-quote me-1"></i>Günün Repliği');
+                                                                        $link.removeClass('text-book-accent').addClass('text-movie-accent');
+                                                                    }
+
+                                                                    if (!pool || pool.length === 0) {
+                                                                        $('#dailyQuoteText').text(type === 'BOOK'
+                                                                            ? 'Henüz kitap ajandanıza alıntı eklenmemiş.'
+                                                                            : 'Henüz film ajandanıza replik eklenmemiş.');
+                                                                        $('#dailyQuoteSource').text('');
+                                                                        $link.addClass('d-none');
+                                                                        return;
+                                                                    }
+
+                                                                    const chosen = pool[Math.floor(Math.random() * pool.length)];
+                                                                    $('#dailyQuoteText').text(chosen.text);
+
+                                                                    if (type === 'BOOK') {
+                                                                        const pageInfo = chosen.page ? ` (s. ${chosen.page})` : '';
+                                                                        const authorPart = chosen.author ? `${chosen.author}, ` : '';
+                                                                        $('#dailyQuoteSource').text(`— ${authorPart}${chosen.source}${pageInfo}`);
+                                                                        $link.attr('href', `/Book/Details/${chosen.id}`).removeClass('d-none');
+                                                                    } else {
+                                                                        const speakerPart = chosen.speaker ? `${chosen.speaker}, ` : '';
+                                                                        $('#dailyQuoteSource').text(`— ${speakerPart}${chosen.source}`);
+                                                                        $link.attr('href', `/Movie/Details/${chosen.id}`).removeClass('d-none');
+                                                                    }
+                                                                }
+
+                                                                if (movieQuotes.length > 0 && bookQuotes.length > 0) {
+                                                                    renderQuote(Math.random() < 0.5 ? 'MOVIE' : 'BOOK');
+                                                                } else if (bookQuotes.length > 0) {
+                                                                    renderQuote('BOOK');
+                                                                } else {
+                                                                    renderQuote('MOVIE');
+                                                                }
+
+                                                                $('#btnShowMovieQuote').click(() => renderQuote('MOVIE'));
+                                                                $('#btnShowBookQuote').click(() => renderQuote('BOOK'));
+                                                                $('#btnShuffleQuote').click(() => renderQuote(currentQuoteType));
+
+                                                                // Geçen yıl aynı gün kaydedilmiş eser varsa anı kartını görünür yapar
+                                                                if (lastYearItems && lastYearItems.length > 0) {
+                                                                    const links = lastYearItems.map(item =>
+                                                                        `<a href="${item.url}" class="text-decoration-underline ${item.type === 'MOVIE' ? 'text-movie-accent' : 'text-book-accent'}">${item.title}</a>`
+                                                                    );
+                                                                    $('#lastYearTodayContent').html(links.join(', '));
+                                                                    $('#lastYearTodayCard').removeClass('d-none');
+                                                                }
+
+                                                                // Pazartesi başlangıçlı aylık Türkçe mini takvim ızgarasını oluşturur ve gün tıklamalarını yönetir
+                                                                const monthNames = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+                                                                const dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+                                                                let calDate = new Date();
+
+                                                                function renderMiniCalendar(year, month) {
+                                                                    $('#calMonthYearLabel').text(`${monthNames[month]} ${year}`);
+                                                                    const firstDay = new Date(year, month, 1);
+                                                                    let startWeekDay = firstDay.getDay() - 1;
+                                                                    if (startWeekDay < 0) startWeekDay = 6;
+                                                                    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+                                                                    let html = '<div class="d-grid text-center small text-secondary mb-1" style="grid-template-columns: repeat(7, 1fr);">';
+                                                                    dayNames.forEach(d => html += `<div style="font-size: 0.7rem;">${d}</div>`);
+                                                                    html += '</div><div class="d-grid gap-1 text-center" style="grid-template-columns: repeat(7, 1fr);">';
+
+                                                                    for (let empty = 0; empty < startWeekDay; empty++) {
+                                                                        html += '<div></div>';
+                                                                    }
+
+                                                                    const todayObj = new Date();
+                                                                    for (let day = 1; day <= daysInMonth; day++) {
+                                                                        const key = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                                                                        const events = calendarEvents[key] || [];
+                                                                        const hasMovie = events.some(e => e.type === 'MOVIE');
+                                                                        const hasBook = events.some(e => e.type === 'BOOK');
+                                                                        const isToday = todayObj.getFullYear() === year && todayObj.getMonth() === month && todayObj.getDate() === day;
+
+                                                                        let dots = '';
+                                                                        if (hasMovie || hasBook) {
+                                                                            dots = '<div class="d-flex justify-content-center gap-1" style="height: 5px;">';
+                                                                            if (hasMovie) dots += '<span class="rounded-circle" style="width: 4px; height: 4px; background: var(--movie-accent);"></span>';
+                                                                            if (hasBook) dots += '<span class="rounded-circle" style="width: 4px; height: 4px; background: var(--book-accent);"></span>';
+                                                                            dots += '</div>';
+                                                                        } else {
+                                                                            dots = '<div style="height: 5px;"></div>';
+                                                                        }
+
+                                                                        html += `
+                                                                            <button type="button" class="btn btn-sm p-1 cal-day-btn ${isToday ? 'fw-bold' : 'text-white'}"
+                                                                                    data-key="${key}" style="font-size: 0.75rem; background: #121316; ${isToday ? 'border-color: var(--agenda-accent); color: var(--agenda-accent);' : ''}">
+                                                                                <div>${day}</div>
+                                                                                ${dots}
+                                                                            </button>`;
+                                                                    }
+                                                                    html += '</div>';
+                                                                    $('#miniCalendarGrid').html(html);
+                                                                }
+
+                                                                renderMiniCalendar(calDate.getFullYear(), calDate.getMonth());
+
+                                                                $('#calPrevMonth').click(function () {
+                                                                    calDate.setMonth(calDate.getMonth() - 1);
+                                                                    renderMiniCalendar(calDate.getFullYear(), calDate.getMonth());
+                                                                });
+
+                                                                $('#calNextMonth').click(function () {
+                                                                    calDate.setMonth(calDate.getMonth() + 1);
+                                                                    renderMiniCalendar(calDate.getFullYear(), calDate.getMonth());
+                                                                });
+
+                                                                $(document).on('click', '.cal-day-btn', function () {
+                                                                    const key = $(this).data('key');
+                                                                    const events = calendarEvents[key] || [];
+                                                                    if (events.length === 0) {
+                                                                        $('#calendarDayDetailBox').html(`<span class="text-secondary">${key}: Bu tarihte kayıt yok.</span>`);
+                                                                        return;
+                                                                    }
+                                                                    const listHtml = events.map(e =>
+                                                                        `<a href="${e.url}" class="badge text-decoration-none me-1 ${e.type === 'MOVIE' ? 'bg-movie-accent-soft' : 'bg-book-accent-soft'}">${e.title}</a>`
+                                                                    ).join('');
+                                                                    $('#calendarDayDetailBox').html(`<div class="text-white mb-1" style="font-size: 0.7rem;">${key}</div>${listHtml}`);
+                                                                });
+                                                            });
+                                                        </script>

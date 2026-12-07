@@ -1,0 +1,19 @@
+﻿@*
+ * Dosya Adı: Views/Home/Index.cshtml
+ * Açıklama: Ana sayfa giriş noktasıdır; ziyaretçiler için tanıtım sayfasını (_Landing),
+ *           oturum açmış kullanıcılar için ise kişisel ajanda ekranını (_AgendaHome) yükler.
+ *@
+
+@{
+    bool isAuthenticated = User.Identity != null && User.Identity.IsAuthenticated;
+    ViewData["Title"] = isAuthenticated ? "Ana Sayfa" : "Otium";
+}
+
+@if (!isAuthenticated)
+{
+    <partial name="_Landing" />
+}
+else
+{
+    <partial name="_AgendaHome" />
+}

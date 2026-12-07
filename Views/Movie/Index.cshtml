@@ -1,0 +1,619 @@
+@*
+ * Dosya Adı: Views/Movie/Index.cshtml
+ * Açıklama: Kullanıcının kişisel film arşivini (Tümü, Animasyon, Yerli, Yabancı sekmeleri)
+ *           Kart veya Liste görünümünde sunan; açılır gelişmiş filtre çekmecesi (yapım yılı
+ *           çift sürgüsü, Türkçe tarih seçiciler, kapsam seçmeli arama) ve iki kademeli
+ *           sıralama kontrollerini barındıran ana katalog sayfasıdır.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.Movie>
+@using MovieBookArchive.Models
+@{
+    ViewData["Title"] = "Filmler";
+
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>(); // Kişisel koleksiyon listesi
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>(); // Ülke sözlük listesi
+    var existingSeries = ViewBag.ExistingSeries as List<string> ?? new List<string>(); // Mevcut seri adları
+    var userCountry = ViewBag.UserCountry as string ?? "Türkiye (TR)"; // Kullanıcının profil ülkesi
+
+    var selectedFilter = ViewBag.SelectedFilter as string; // Aktif kapsam sekmesi
+    int? selectedCategoryId = ViewBag.SelectedCategoryId as int?; // Seçili koleksiyon kimliği
+    var selectedWatchedPlace = ViewBag.SelectedWatchedPlace as string; // Seçili izlenme yeri
+    var selectedGenre = ViewBag.SelectedGenre as string; // Seçili sinema türü
+    var selectedCountry = ViewBag.SelectedCountry as string; // Seçili yapım ülkesi
+    int yearFrom = ViewBag.YearFrom is int yf ? yf : 1888; // Yapım yılı alt sınırı
+    int yearTo = ViewBag.YearTo is int yt ? yt : 2050; // Yapım yılı üst sınırı
+    bool hasYearFilter = ViewBag.HasYearFilter is bool hy && hy; // Yıl filtresi aktiflik durumu
+    var addedFrom = ViewBag.AddedFrom as string; // Eklenme tarihi başlangıcı
+    var addedTo = ViewBag.AddedTo as string; // Eklenme tarihi bitişi
+    var watchedFrom = ViewBag.WatchedFrom as string; // İzlenme tarihi başlangıcı
+    var watchedTo = ViewBag.WatchedTo as string; // İzlenme tarihi bitişi
+    var selectedPosterStatus = ViewBag.SelectedPosterStatus as string; // Afiş durumu filtresi
+    var personalTag = ViewBag.PersonalTag as string; // Seçili kişisel etiket
+    var searchType = ViewBag.SearchType as string ?? "GENERAL"; // Arama kapsamı türü
+    var searchQuery = ViewBag.SearchQuery as string; // Arama kutusu metni
+    var sortOrder = ViewBag.SortOrder as string ?? "CREATED_DESC"; // Birincil sıralama ölçütü
+    var sortOrder2 = ViewBag.SortOrder2 as string ?? ""; // İkincil sıralama ölçütü
+    var viewMode = ViewBag.ViewMode as string ?? "GRID"; // Kart veya liste görünümü
+
+    // Herhangi bir gelişmiş filtre seçiliyse filtre çekmecesi otomatik açık gelir
+    bool hasAdvancedFilter = selectedCategoryId.HasValue || !string.IsNullOrEmpty(selectedWatchedPlace) ||
+                             !string.IsNullOrEmpty(selectedGenre) || !string.IsNullOrEmpty(selectedCountry) ||
+                             hasYearFilter || !string.IsNullOrEmpty(addedFrom) || !string.IsNullOrEmpty(addedTo) ||
+                             !string.IsNullOrEmpty(watchedFrom) || !string.IsNullOrEmpty(watchedTo) ||
+                             !string.IsNullOrEmpty(selectedPosterStatus) || !string.IsNullOrEmpty(personalTag) ||
+                             !string.IsNullOrEmpty(sortOrder2);
+
+    var movieGenreList = new[]
+    {
+        "Komedi", "Korku", "Fantastik", "Animasyon", "Aksiyon", "Romantik",
+        "Macera", "Gerilim", "Dram", "Suç", "Süper Kahraman", "Gizem",
+        "Bilim Kurgu", "Müzik", "Savaş", "Biyografi", "Gençlik", "Müzikal",
+        "Spor", "Tarih", "Aile", "Belgesel"
+    };
+    ViewBag.MovieGenreList = movieGenreList;
+
+    var placeFilterOptions = new[] { "Ev", "Sinema", "Açıkhava", "Diğer" };
+
+    var sortOptions = new (string Value, string Text)[]
+    {
+        ("CREATED_DESC", "Eklenme Tarihi (Yeni → Eski)"),
+        ("CREATED_ASC", "Eklenme Tarihi (Eski → Yeni)"),
+        ("TITLE_ASC", "Orijinal Adı (A → Z)"),
+        ("TITLE_DESC", "Orijinal Adı (Z → A)"),
+        ("LOCAL_ASC", "Yerel Adı (A → Z)"),
+        ("LOCAL_DESC", "Yerel Adı (Z → A)"),
+        ("YEAR_DESC", "Yapım Yılı (Yeni → Eski)"),
+        ("YEAR_ASC", "Yapım Yılı (Eski → Yeni)"),
+        ("RATING_DESC", "Genel Puan (Yüksek → Düşük)"),
+        ("RATING_ASC", "Genel Puan (Düşük → Yüksek)")
+    };
+
+    // "Amerika Birleşik Devletleri (US)" biçimindeki metinden kısa ülke kodlarını (US) ayıklar
+    string ExtractCountryCodes(string? rawCountry)
+    {
+        if (string.IsNullOrWhiteSpace(rawCountry)) return "-";
+        var matches = System.Text.RegularExpressions.Regex.Matches(rawCountry, @"\(([A-Z]{2,3})\)");
+        if (matches.Count > 0)
+            return string.Join(", ", matches.Select(x => x.Groups[1].Value).Distinct());
+        return rawCountry;
+    }
+}
+
+@* Sayfa üst başlığı ve yeni film ekleme butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-film text-movie-accent me-2"></i>Kişisel Film Arşivim</h3>
+        <p class="text-secondary small mb-0">Film koleksiyonunuzu tek bir yerde düzenleyin. İzleme geçmişinizi takip
+            edin, ajandanızı oluşturun ve akıllı filtrelerle arşivinizi keşfedin.</p>
+        </div>
+        <button class="btn btn-movie-accent" data-bs-toggle="modal" data-bs-target="#createMovieModal">
+            <i class="bi bi-plus-lg me-1"></i>Arşive Film Ekle
+        </button>
+    </div>
+
+    @* Hızlı kapsam sekmeleri (Tümü / Animasyon / Yerli / Yabancı), filtre açma butonu ve görünüm seçici *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <a asp-action="Index" asp-route-sortOrder="@sortOrder" asp-route-sortOrder2="@sortOrder2"
+               asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(string.IsNullOrEmpty(selectedFilter) && !selectedCategoryId.HasValue ? "btn-movie-accent" : "btn-outline-secondary text-white")">
+                Tüm Arşivim (@Model.Count())
+            </a>
+            <a asp-action="Index" asp-route-filter="ANIMATION" asp-route-sortOrder="@sortOrder"
+               asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedFilter == "ANIMATION" ? "badge-code-A" : "btn-outline-secondary text-white")"
+               title="Tamamı animasyon veya çizgi film olan (canlı aksiyon içermeyen) yapımlar">
+                Animasyon
+            </a>
+            <a asp-action="Index" asp-route-filter="LOCAL" asp-route-sortOrder="@sortOrder"
+               asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedFilter == "LOCAL" ? "btn-movie-accent" : "btn-outline-secondary text-white")"
+               title="Canlı aksiyon (oyunculu) yerli yapımlar">
+                Yerli (@userCountry)
+            </a>
+            <a asp-action="Index" asp-route-filter="FOREIGN" asp-route-sortOrder="@sortOrder"
+               asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="@viewMode"
+               class="btn btn-sm @(selectedFilter == "FOREIGN" ? "btn-movie-accent" : "btn-outline-secondary text-white")"
+               title="Canlı aksiyon (oyunculu) yabancı yapımlar">
+                Yabancı
+            </a>
+            <i class="bi bi-info-circle text-secondary ms-1" style="cursor: help;" data-bs-toggle="tooltip"
+               data-bs-html="true" data-bs-placement="top"
+               title="<strong>Yerli</strong> ve <strong>Yabancı</strong> sekmelerinde gerçek oyuncuların yer aldığı filmler listelenirken, tamamen animasyon veya çizgi film tekniğiyle hazırlanan yapımlar <strong>Animasyon</strong> sekmesinde listelenir."></i>
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <button class="btn btn-sm @(hasAdvancedFilter ? "btn-movie-accent" : "btn-outline-secondary text-white")"
+                    type="button" data-bs-toggle="collapse" data-bs-target="#movieFilterDrawer">
+                <i class="bi bi-sliders me-1"></i>Filtreler @(hasAdvancedFilter ? "• Aktif" : "")
+            </button>
+
+            <div class="btn-group btn-group-sm" role="group">
+                <a asp-action="Index" asp-route-filter="@selectedFilter" asp-route-categoryId="@selectedCategoryId"
+                   asp-route-watchedPlace="@selectedWatchedPlace" asp-route-genre="@selectedGenre"
+                   asp-route-country="@selectedCountry" asp-route-yearFrom="@(hasYearFilter ? yearFrom : null)"
+                   asp-route-yearTo="@(hasYearFilter ? yearTo : null)" asp-route-addedFrom="@addedFrom"
+                   asp-route-addedTo="@addedTo" asp-route-watchedFrom="@watchedFrom" asp-route-watchedTo="@watchedTo"
+                   asp-route-posterStatus="@selectedPosterStatus" asp-route-personalTag="@personalTag"
+                   asp-route-searchType="@searchType" asp-route-search="@searchQuery" asp-route-sortOrder="@sortOrder"
+                   asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="GRID"
+                   class="btn @(viewMode == "GRID" ? "btn-movie-accent" : "btn-outline-secondary text-white")">
+                    <i class="bi bi-grid-3x3-gap-fill me-1"></i>Kart
+                </a>
+                <a asp-action="Index" asp-route-filter="@selectedFilter" asp-route-categoryId="@selectedCategoryId"
+                   asp-route-watchedPlace="@selectedWatchedPlace" asp-route-genre="@selectedGenre"
+                   asp-route-country="@selectedCountry" asp-route-yearFrom="@(hasYearFilter ? yearFrom : null)"
+                   asp-route-yearTo="@(hasYearFilter ? yearTo : null)" asp-route-addedFrom="@addedFrom"
+                   asp-route-addedTo="@addedTo" asp-route-watchedFrom="@watchedFrom" asp-route-watchedTo="@watchedTo"
+                   asp-route-posterStatus="@selectedPosterStatus" asp-route-personalTag="@personalTag"
+                   asp-route-searchType="@searchType" asp-route-search="@searchQuery" asp-route-sortOrder="@sortOrder"
+                   asp-route-sortOrder2="@sortOrder2" asp-route-viewMode="LIST"
+                   class="btn @(viewMode == "LIST" ? "btn-movie-accent" : "btn-outline-secondary text-white")">
+                    <i class="bi bi-list-ul me-1"></i>Liste
+                </a>
+            </div>
+        </div>
+    </div>
+
+    @* Açılır-Kapanır Gelişmiş Filtre ve İki Kademeli Sıralama Paneli *@
+    <div class="collapse @(hasAdvancedFilter || !string.IsNullOrEmpty(searchQuery) ? "show" : "") mb-4"
+         id="movieFilterDrawer">
+        <form method="get" asp-action="Index" class="archive-card p-3">
+            <input type="hidden" name="filter" value="@selectedFilter" />
+            <input type="hidden" name="viewMode" value="@viewMode" />
+
+            @* 1. Satır: Kapsam Seçmeli Tek Arama Kutusu, İzlenme Yeri, Koleksiyon, Tür ve Ülke *@
+            <div class="row g-2 mb-2">
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">Arama</label>
+                    <div class="input-group input-group-sm">
+                        <select name="searchType" id="movieSearchTypeSelect" class="form-select" style="max-width: 140px;">
+                            <option value="GENERAL" selected="@(searchType == "GENERAL")">Film Adı</option>
+                            <option value="SERIES" selected="@(searchType == "SERIES")">Seri Adı</option>
+                            <option value="TAG" selected="@(searchType == "TAG")">Etiketler</option>
+                        </select>
+                        <input type="text" name="search" id="movieSearchInput" value="@searchQuery" class="form-control"
+                               placeholder="Orijinal veya yerel film adı..." />
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">İzlenme Yeri</label>
+                    <select name="watchedPlace" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var wp in placeFilterOptions)
+                        {
+                            <option value="@wp" selected="@(selectedWatchedPlace == wp)">@wp</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">Koleksiyon</label>
+                    <select name="categoryId" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        @foreach (var cat in categories)
+                        {
+                            <option value="@cat.Id" selected="@(selectedCategoryId == cat.Id)">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="row g-2">
+                        <div class="col-6">
+                            <label class="form-label small text-secondary mb-1">Film Türü</label>
+                            <select name="genre" class="form-select form-select-sm">
+                                <option value="">Tümü</option>
+                                @foreach (var g in movieGenreList)
+                                {
+                                    <option value="@g" selected="@(selectedGenre == g)">@g</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label small text-secondary mb-1">Ülke</label>
+                            <select name="country" class="form-select form-select-sm">
+                                <option value="">Tümü</option>
+                                @foreach (var c in countries)
+                                {
+                                    var val = $"{c.Name} ({c.Code})";
+                                    <option value="@val" selected="@(selectedCountry == val)">@c.Code — @c.Name</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @* 2. Satır: Yapım Yılı Çift Sürgüsü, Türkçe Tarih Aralıkları ve Afiş Durumu *@
+            <div class="row g-2 mb-2">
+                <div class="col-md-4">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                        <label class="form-label small text-secondary mb-0">Yapım Yılı (1888 – 2050)</label>
+                        <span class="badge bg-movie-accent-soft" id="movieYearRangeLabel">@yearFrom – @yearTo</span>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <input type="number" name="yearFrom" id="movieYearFromInput" min="1888" max="2050" value="@yearFrom"
+                               class="form-control form-control-sm text-center" style="width: 72px;" />
+                        <div class="flex-grow-1 position-relative" style="height: 24px;">
+                            <input type="range" id="movieYearFromSlider" min="1888" max="2050" value="@yearFrom"
+                                   class="form-range dual-range-slider" />
+                            <input type="range" id="movieYearToSlider" min="1888" max="2050" value="@yearTo"
+                                   class="form-range dual-range-slider" />
+                        </div>
+                        <input type="number" name="yearTo" id="movieYearToInput" min="1888" max="2050" value="@yearTo"
+                               class="form-control form-control-sm text-center" style="width: 72px;" />
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">Eklenme Tarihi</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="addedFrom" value="@addedFrom" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                        <span class="input-group-text bg-dark border-secondary text-secondary">—</span>
+                        <input type="text" name="addedTo" value="@addedTo" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small text-secondary mb-1">İzlenme Tarihi</label>
+                    <div class="input-group input-group-sm">
+                        <input type="text" name="watchedFrom" value="@watchedFrom" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                        <span class="input-group-text bg-dark border-secondary text-secondary">—</span>
+                        <input type="text" name="watchedTo" value="@watchedTo" class="form-control tr-date-picker"
+                               placeholder="gg.aa.yyyy" autocomplete="off" />
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small text-secondary mb-1">Afiş Durumu</label>
+                    <select name="posterStatus" class="form-select form-select-sm">
+                        <option value="">Tümü</option>
+                        <option value="MISSING" selected="@(selectedPosterStatus == "MISSING")">Afişi Eksik</option>
+                        <option value="HAS_POSTER" selected="@(selectedPosterStatus == "HAS_POSTER")">Afişli</option>
+                    </select>
+                </div>
+            </div>
+
+            @* 3. Satır: Birincil ve İkincil Sıralama Ölçütleri *@
+            <div class="row g-2 align-items-end pt-2 border-top border-secondary border-opacity-25">
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">
+                        <i class="bi bi-sort-down text-movie-accent me-1"></i>1. Sıralama Ölçütü
+                    </label>
+                    <select name="sortOrder" class="form-select form-select-sm">
+                        @foreach (var opt in sortOptions)
+                        {
+                            <option value="@opt.Value" selected="@(sortOrder == opt.Value)">@opt.Text</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-5">
+                    <label class="form-label small text-secondary mb-1">
+                        <i class="bi bi-layer-forward text-movie-accent me-1"></i>2. Sıralama Ölçütü (Eşitlik Halinde —
+                        İsteğe Bağlı)
+                    </label>
+                    <select name="sortOrder2" class="form-select form-select-sm">
+                        <option value="">Yok (Varsayılan)</option>
+                        @foreach (var opt in sortOptions)
+                        {
+                            <option value="@opt.Value" selected="@(sortOrder2 == opt.Value)">Sonra: @opt.Text</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-movie-accent btn-sm flex-grow-1 fw-semibold">Uygula</button>
+                    <a asp-action="Index" asp-route-viewMode="@viewMode" class="btn btn-outline-secondary btn-sm text-white"
+                       title="Tüm Filtreleri Temizle"><i class="bi bi-x-lg"></i></a>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <datalist id="movieSeriesDatalist">
+        @foreach (var s in existingSeries)
+        {
+            <option value="@s"></option>
+        }
+    </datalist>
+
+    @* Katalog İçerik Alanı: Boş Durum, Tablo Listesi veya Çoklu Afişli Kart Izgarası *@
+    @if (!Model.Any())
+    {
+        <div class="archive-card p-5 text-center text-secondary">
+            <i class="bi bi-film text-movie-accent display-3 d-block mb-3 opacity-75"></i>
+            <h5 class="text-white">Bu Filtrede Gösterilecek Film Bulunamadı</h5>
+            <p class="small mb-0">Filtreleri temizleyebilir veya sağ üstten yeni film ekleyebilirsiniz.</p>
+        </div>
+    }
+    else if (viewMode == "LIST")
+    {
+        <div class="archive-card p-3">
+            <div class="table-responsive">
+                <table class="table table-dark table-hover align-middle mb-0">
+                    <thead>
+                        <tr class="text-secondary small">
+                            <th style="width: 56px;">Afiş</th>
+                            <th>Orijinal Adı</th>
+                            <th>Yerel Adı</th>
+                            <th>Ülke</th>
+                            <th>Yıl</th>
+                            <th>Puan</th>
+                            <th>Koleksiyon</th>
+                            <th>Eklenme</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in Model)
+                        {
+                            var primaryImg = m.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ??
+                    m.CoverImage;
+                            var countryCodes = ExtractCountryCodes(m.Country);
+                            <tr>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(primaryImg))
+                                    {
+                                        <img src="@primaryImg" alt="@m.OriginalTitle" class="rounded object-fit-cover"
+                                             style="width: 40px; height: 58px;" />
+                                    }
+                                    else
+                                    {
+                                        <span class="badge bg-danger bg-opacity-25 text-danger border border-danger border-opacity-50"
+                                              style="font-size: 0.65rem;">Eksik</span>
+                                    }
+                                </td>
+                                <td class="fw-semibold text-white">
+                                    @m.OriginalTitle
+                                    @if (!string.IsNullOrWhiteSpace(m.SeriesName))
+                                    {
+                                        <span class="badge bg-movie-accent-soft ms-1" style="font-size: 0.68rem;">
+                                            @m.SeriesName@(m.SeriesNo.HasValue ? $" #{m.SeriesNo}" : "")
+                                        </span>
+                                    }
+                                </td>
+                                <td class="text-secondary small">@(m.LocalTitle ?? "")</td>
+                                <td class="small text-movie-accent">@countryCodes</td>
+                                <td class="small">@(m.ReleaseYear?.ToString() ?? "-")</td>
+                                <td class="small">
+                                    @if (m.OverallRating.HasValue)
+                                    {
+                                        <span class="text-warning fw-bold"><i
+                                            class="fa-solid fa-star me-1"></i>@m.OverallRating.Value.ToString("0.0")</span>
+                                        }
+                                else
+                                        {
+                                            <span class="text-secondary">-</span>
+                                        }
+                                    </td>
+                                    <td class="small">
+                                        @if (m.Category != null)
+                                        {
+                                            <a asp-action="Index" asp-route-categoryId="@m.CategoryId"
+                                               class="badge bg-movie-accent-soft text-decoration-none">@m.Category.Name</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-secondary">-</span>
+                                        }
+                                    </td>
+                                    <td class="small text-secondary">@(m.CreatedAt?.ToString("dd.MM.yyyy") ?? "-")</td>
+                                    <td class="text-end">
+                                        <a asp-action="Details" asp-route-id="@m.Id" class="btn btn-light btn-sm text-dark"
+                                           title="Dijital Ajanda"><i class="bi bi-journal-richtext"></i></a>
+                                        <button class="btn btn-movie-accent btn-sm btn-edit-movie" data-id="@m.Id"
+                                                data-pagecode="@m.PageCode" data-seriesno="@m.SeriesNo" data-releaseyear="@m.ReleaseYear"
+                                                data-originaltitle="@m.OriginalTitle" data-localtitle="@m.LocalTitle"
+                                                data-seriesname="@m.SeriesName" data-productioncompany="@m.ProductionCompany"
+                                                data-moviegenre="@m.MovieGenre" data-country="@m.Country"
+                                                data-productiontype="@m.ProductionType" data-adaptationtype="@m.AdaptationType"
+                                                data-adaptedbooktitle="@m.AdaptedBookTitle" data-adaptedbooktype="@m.AdaptedBookType"
+                                                data-adaptedbookauthor="@m.AdaptedBookAuthor" data-categoryid="@m.CategoryId"
+                                                data-coverimage="@primaryImg"><i class="bi bi-pencil"></i></button>
+                                        <button class="btn btn-outline-danger btn-sm btn-delete-movie" data-id="@m.Id"
+                                                data-title="@m.OriginalTitle"><i class="bi bi-trash"></i></button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+else
+        {
+            <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 row-cols-lg-5 g-3">
+                @foreach (var m in Model)
+                {
+                    var orderedImages = m.MediaImages.OrderByDescending(img => img.IsPrimary).ThenBy(img => img.Id).ToList();
+                    var singleCover = orderedImages.FirstOrDefault()?.ImagePath ?? m.CoverImage;
+                    var countryCodes = ExtractCountryCodes(m.Country);
+
+                    <div class="col">
+                        <div class="media-card media-card-movie">
+                            <div class="poster-wrapper">
+                                @if (orderedImages.Any())
+                                {
+                                    <div id="movieCarousel-@m.Id" class="carousel slide h-100" data-bs-interval="false">
+                                        <div class="carousel-inner h-100">
+                                            @for (int i = 0; i < orderedImages.Count; i++)
+                                            {
+                                                var img = orderedImages[i];
+                                                <div class="carousel-item h-100 @(i == 0 ? "active" : "")">
+                                                    <img src="@img.ImagePath" alt="@m.OriginalTitle" />
+                                                    @if (orderedImages.Count > 1)
+                                                    {
+                                                        <button type="button"
+                                                                class="btn btn-sm @(img.IsPrimary == 1 ? "btn-movie-accent" : "btn-dark bg-opacity-75") position-absolute top-0 end-0 m-2 btn-pin-movie-poster"
+                                                                style="z-index: 5; font-size: 0.7rem;" data-movieid="@m.Id" data-imageid="@img.Id">
+                                                            <i class="bi @(img.IsPrimary == 1 ? "bi-pin-angle-fill" : "bi-pin-angle")"></i>
+                                                        </button>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                        @if (orderedImages.Count > 1)
+                                        {
+                                            <button class="carousel-control-prev" type="button" data-bs-target="#movieCarousel-@m.Id"
+                                                    data-bs-slide="prev" style="z-index: 4; width: 22%;">
+                                                <span class="carousel-control-prev-icon"></span>
+                                            </button>
+                                            <button class="carousel-control-next" type="button" data-bs-target="#movieCarousel-@m.Id"
+                                                    data-bs-slide="next" style="z-index: 4; width: 22%;">
+                                                <span class="carousel-control-next-icon"></span>
+                                            </button>
+                                        }
+                                    </div>
+                                }
+                                else if (!string.IsNullOrEmpty(m.CoverImage))
+                                {
+                                    <img src="@m.CoverImage" alt="@m.OriginalTitle" />
+                                }
+                                else
+                                {
+                                    <div class="poster-fallback poster-fallback-movie"></div>
+                                }
+
+                                <div class="poster-overlay" style="z-index: 3;">
+                                    <a asp-action="Details" asp-route-id="@m.Id"
+                                       class="btn btn-light btn-sm w-75 fw-semibold text-dark">
+                                        <i class="bi bi-journal-richtext me-1"></i>Ajanda
+                                    </a>
+                                    <button class="btn btn-movie-accent btn-sm w-75 btn-edit-movie" data-id="@m.Id"
+                                            data-pagecode="@m.PageCode" data-seriesno="@m.SeriesNo" data-releaseyear="@m.ReleaseYear"
+                                            data-originaltitle="@m.OriginalTitle" data-localtitle="@m.LocalTitle"
+                                            data-seriesname="@m.SeriesName" data-productioncompany="@m.ProductionCompany"
+                                            data-moviegenre="@m.MovieGenre" data-country="@m.Country"
+                                            data-productiontype="@m.ProductionType" data-adaptationtype="@m.AdaptationType"
+                                            data-adaptedbooktitle="@m.AdaptedBookTitle" data-adaptedbooktype="@m.AdaptedBookType"
+                                            data-adaptedbookauthor="@m.AdaptedBookAuthor" data-categoryid="@m.CategoryId"
+                                            data-coverimage="@singleCover">
+                                        <i class="bi bi-pencil me-1"></i>Düzenle
+                                    </button>
+                                    <button class="btn btn-danger btn-sm w-75 fw-semibold btn-delete-movie" data-id="@m.Id"
+                                            data-title="@m.OriginalTitle">
+                                        <i class="bi bi-trash me-1"></i>Sil
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="p-2 flex-grow-1 d-flex flex-column justify-content-between">
+                                <div>
+                                    <div class="d-flex justify-content-between align-items-center gap-1 mb-1">
+                                        <div class="d-flex align-items-center gap-1 text-truncate" style="min-width: 0;">
+                                            @if (m.Category != null)
+                                            {
+                                                <span class="badge bg-movie-accent-soft text-truncate"
+                                                      style="font-size: 0.65rem;">@m.Category.Name</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-dark border border-secondary text-secondary flex-shrink-0"
+                                                      style="font-size: 0.65rem;">@m.PageCode</span>
+                                            }
+                                            @if (!string.IsNullOrWhiteSpace(m.SeriesName))
+                                            {
+                                                <span class="badge bg-movie-accent-soft text-truncate" style="font-size: 0.65rem;"
+                                                      title="@m.SeriesName @(m.SeriesNo.HasValue ? $"#{m.SeriesNo}" : "")">
+                                                    @m.SeriesName@(m.SeriesNo.HasValue ? $" #{m.SeriesNo}" : "")
+                                                </span>
+                                            }
+                                        </div>
+                                        @if (m.OverallRating.HasValue)
+                                        {
+                                            <span class="text-warning fw-bold flex-shrink-0" style="font-size: 0.72rem;"><i
+                                                class="fa-solid fa-star me-1"></i>@m.OverallRating.Value.ToString("0.0")</span>
+                                            }
+                                        </div>
+                                        <h6 class="fw-bold text-white small mb-0 text-truncate" title="@m.OriginalTitle">@m.OriginalTitle
+                                        </h6>
+                                        <p class="text-secondary mb-1 text-truncate" style="font-size: 0.74rem; min-height: 1.05rem;">
+                                            @(m.LocalTitle ?? "")</p>
+                                        </div>
+                                        <div class="d-flex justify-content-between align-items-center pt-1 border-top border-secondary border-opacity-25"
+                                             style="font-size: 0.72rem;">
+                                            <span class="text-movie-accent text-truncate" style="max-width: 72%;"
+                                                  title="@m.Country">@countryCodes</span>
+                                            <span class="text-secondary">@m.ReleaseYear</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+
+                <partial name="_CreateMovieModal" />
+                <partial name="_EditMovieModal" />
+
+                @section Scripts {
+                    <style>
+                        #createMovieModal .btn-check:checked+.btn,
+                        #editMovieModal .btn-check:checked+.btn {
+                            background-color: var(--movie-accent);
+                            border-color: var(--movie-accent);
+                            color: #0d1612;
+                            font-weight: 700;
+                        }
+
+                        .dual-range-slider {
+                            position: absolute;
+                            top: 0;
+                            left: 0;
+                            width: 100%;
+                            pointer-events: none;
+                            background: transparent;
+                        }
+
+                        .dual-range-slider::-webkit-slider-thumb {
+                            pointer-events: auto;
+                            background-color: var(--movie-accent);
+                        }
+
+                        .dual-range-slider::-moz-range-thumb {
+                            pointer-events: auto;
+                            background-color: var(--movie-accent);
+                        }
+                    </style>
+                    <script src="~/lib/flatpickr/js/flatpickr.js"></script>
+                    <script src="~/lib/flatpickr/js/tr.js"></script>
+                    <script>
+                        // Türkçe tarih seçiciler, araç ipuçları ve arama kapsamına göre dinamik yer tutucu güncellemesi
+                        document.addEventListener('DOMContentLoaded', function () {
+                            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach(el => new bootstrap.Tooltip(el));
+
+                            if (typeof flatpickr !== 'undefined') {
+                                flatpickr('.tr-date-picker', {
+                                    locale: 'tr',
+                                    dateFormat: 'd.m.Y',
+                                    allowInput: true,
+                                    disableMobile: true
+                                });
+                            }
+
+                            const $typeSelect = $('#movieSearchTypeSelect');
+                            const $searchInput = $('#movieSearchInput');
+                            const placeholders = {
+                                GENERAL: 'Orijinal veya yerel film adı...',
+                                SERIES: 'Seri adı yazın (Örn: Madagascar)...',
+                                TAG: 'Ruh hali veya kişisel etiket yazın...'
+                            };
+
+                            function syncSearchPlaceholder() {
+                                const mode = $typeSelect.val() || 'GENERAL';
+                                $searchInput.attr('placeholder', placeholders[mode] || placeholders.GENERAL);
+                            }
+
+                            $typeSelect.on('change', syncSearchPlaceholder);
+                            syncSearchPlaceholder();
+                        });
+                    </script>
+                    <script src="~/js/movie-catalog.js" asp-append-version="true"></script>
+                }

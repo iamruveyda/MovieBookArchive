@@ -1,0 +1,385 @@
+/*
+ * Dosya Adı: wwwroot/css/site.css
+ * Açıklama: Otium film ve kitap arşivi uygulamasının koyu tema (Dark Mode) tasarım
+ *           sistemini, modül bazlı renk değişkenlerini (Film, Kitap, Ajanda, Yönetim)
+ *           ve 2:3 oranındaki afiş/kapak kartı bileşenlerini tanımlayan ana stil dosyasıdır.
+ */
+
+:root {
+    --archive-bg: #121316;
+    --archive-surface: #1c1e24;
+    --archive-surface-hover: #252830;
+    --archive-border: #2c303a;
+    --archive-text: #f3f4f6;
+    --archive-muted: #a3aab8;
+
+    /* Ana Marka Vurgusu (Yumuşatılmış Kırmızı) */
+    --archive-accent: #e5484d;
+    --archive-accent-hover: #cf3a40;
+
+    /* Film Modülü Renk Paleti (Sakin Pastel Yeşil) */
+    --movie-accent: #7ee0a3;
+    --movie-accent-hover: #9af0ba;
+    --movie-accent-soft: rgba(126, 224, 163, 0.16);
+
+    /* Kitap Modülü Renk Paleti (Dengeli Pastel Mor) */
+    --book-accent: #c3a6fa;
+    --book-accent-hover: #d4bcfc;
+    --book-accent-soft: rgba(195, 166, 250, 0.16);
+
+    /* Ajanda & Defter Rengi (Sıcak Krem / Bej) */
+    --agenda-accent: #e7d8c0;
+    --agenda-accent-soft: rgba(231, 216, 192, 0.14);
+
+    /* Yönetim ve Analiz Vurguları */
+    --admin-accent: #e6b655;
+    --info-accent: #67d4e8;
+    --info-accent-hover: #8be0f0;
+    --info-accent-soft: rgba(103, 212, 232, 0.16);
+
+    /* Modüle Göre Değişebilen Odak Çerçevesi */
+    --focus-accent: #9ca3af;
+    --focus-accent-soft: rgba(156, 163, 175, 0.22);
+}
+
+/* Temel Sayfa Gövdesi ve Yapışkan Alt Bilgi (Sticky Footer) Düzeni */
+body {
+    background-color: var(--archive-bg);
+    color: var(--archive-text);
+    font-family: 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* Modül Bazlı Odak Kapsayıcıları */
+.theme-movie {
+    --focus-accent: var(--movie-accent);
+    --focus-accent-soft: var(--movie-accent-soft);
+}
+
+.theme-book {
+    --focus-accent: var(--book-accent);
+    --focus-accent-soft: var(--book-accent-soft);
+}
+
+.theme-agenda {
+    --focus-accent: var(--agenda-accent);
+    --focus-accent-soft: var(--agenda-accent-soft);
+}
+
+/* Üst Navigasyon Çubuğu */
+.navbar-archive {
+    background-color: #0d0e11;
+    border-bottom: 1px solid var(--archive-border);
+    padding: 0.65rem 0;
+}
+
+.navbar-archive .navbar-brand {
+    font-weight: 800;
+    letter-spacing: 0.6px;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.navbar-archive .nav-link {
+    color: var(--archive-muted);
+    font-weight: 600;
+    padding: 0.5rem 0.9rem;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s ease;
+}
+
+.navbar-archive .nav-link:hover,
+.navbar-archive .nav-link.active {
+    color: #ffffff;
+    border-bottom-color: var(--archive-accent);
+}
+
+.navbar-archive .nav-link.nav-movie.active,
+.navbar-archive .nav-link.nav-movie:hover {
+    color: var(--movie-accent);
+    border-bottom-color: var(--movie-accent);
+}
+
+.navbar-archive .nav-link.nav-book.active,
+.navbar-archive .nav-link.nav-book:hover {
+    color: var(--book-accent);
+    border-bottom-color: var(--book-accent);
+}
+
+.navbar-archive .nav-link.nav-agenda.active,
+.navbar-archive .nav-link.nav-agenda:hover {
+    color: var(--agenda-accent);
+    border-bottom-color: var(--agenda-accent);
+}
+
+/* Genel Kart Yüzeyleri */
+.archive-card {
+    background-color: var(--archive-surface);
+    border: 1px solid var(--archive-border);
+    border-radius: 10px;
+    transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.archive-card:hover {
+    border-color: #3f4452;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+/* 2:3 Oranında Afiş ve Kapak Kartları */
+.media-card {
+    background-color: var(--archive-surface);
+    border: 1px solid var(--archive-border);
+    border-radius: 10px;
+    overflow: hidden;
+    position: relative;
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.media-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+}
+
+.media-card-movie:hover {
+    border-color: var(--movie-accent);
+}
+
+.media-card-book:hover {
+    border-color: var(--book-accent);
+}
+
+.poster-wrapper {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    background: linear-gradient(135deg, #1f232d 0%, #14161c 100%);
+    overflow: hidden;
+}
+
+.poster-wrapper img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+/* Görsel Yoksa Sade Arka Plan */
+.poster-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 1rem;
+    background: radial-gradient(circle at top right, rgba(229, 72, 77, 0.22), transparent 65%),
+        linear-gradient(160deg, #232732 0%, #14161b 100%);
+}
+
+.poster-fallback-movie {
+    background: radial-gradient(circle at top right, rgba(126, 224, 163, 0.24), transparent 65%),
+        linear-gradient(160deg, #1c2824 0%, #13171a 100%);
+}
+
+.poster-fallback-book {
+    background: radial-gradient(circle at top right, rgba(195, 166, 250, 0.26), transparent 65%),
+        linear-gradient(160deg, #241f31 0%, #14151c 100%);
+}
+
+/* Kart Üzerine Gelindiğinde Açılan Etkileşim Katmanı (Hover Overlay) */
+.poster-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(13, 14, 17, 0.85);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 0.5rem;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    padding: 1rem;
+}
+
+.media-card:hover .poster-overlay {
+    opacity: 1;
+}
+
+/* Film Modülü Vurgu Sınıfları */
+.text-movie-accent {
+    color: var(--movie-accent) !important;
+}
+
+.bg-movie-accent-soft {
+    background-color: var(--movie-accent-soft) !important;
+    color: var(--movie-accent) !important;
+    border: 1px solid rgba(126, 224, 163, 0.35);
+}
+
+.btn-movie-accent {
+    background-color: var(--movie-accent);
+    border-color: var(--movie-accent);
+    color: #0d1612;
+    font-weight: 700;
+}
+
+.btn-movie-accent:hover {
+    background-color: var(--movie-accent-hover);
+    border-color: var(--movie-accent-hover);
+    color: #09110d;
+}
+
+/* Kitap Modülü Vurgu Sınıfları */
+.text-book-accent {
+    color: var(--book-accent) !important;
+}
+
+.bg-book-accent-soft {
+    background-color: var(--book-accent-soft) !important;
+    color: var(--book-accent) !important;
+    border: 1px solid rgba(195, 166, 250, 0.38);
+}
+
+.btn-book-accent {
+    background-color: var(--book-accent);
+    border-color: var(--book-accent);
+    color: #161224;
+    font-weight: 700;
+}
+
+.btn-book-accent:hover {
+    background-color: var(--book-accent-hover);
+    border-color: var(--book-accent-hover);
+    color: #100c1b;
+}
+
+/* Ajanda / Defter ve Yönetim Vurgu Sınıfları */
+.text-agenda-accent {
+    color: var(--agenda-accent) !important;
+}
+
+.text-admin-accent {
+    color: var(--admin-accent) !important;
+}
+
+/* Öneri Havuzu / Kürasyon Turkuaz Vurgu Sınıfları */
+.text-info-accent {
+    color: var(--info-accent) !important;
+}
+
+.bg-info-accent-soft {
+    background-color: var(--info-accent-soft) !important;
+    color: var(--info-accent) !important;
+    border: 1px solid rgba(103, 212, 232, 0.35);
+}
+
+.btn-info-accent {
+    background-color: var(--info-accent);
+    border-color: var(--info-accent);
+    color: #0c181c;
+    font-weight: 700;
+}
+
+.btn-info-accent:hover {
+    background-color: var(--info-accent-hover);
+    border-color: var(--info-accent-hover);
+    color: #081114;
+}
+
+.btn-outline-info-accent {
+    color: var(--info-accent);
+    border-color: var(--info-accent);
+    background-color: transparent;
+}
+
+.btn-outline-info-accent:hover {
+    background-color: var(--info-accent);
+    color: #0c181c;
+    font-weight: 600;
+}
+
+/* Öneri Havuzu Sekme ve Çoklu Seçim Hapları */
+.nav-pills-pool .nav-link {
+    color: var(--archive-muted);
+    background-color: var(--archive-surface);
+    border: 1px solid var(--archive-border);
+}
+
+.nav-pills-pool .nav-link.active {
+    background-color: var(--info-accent);
+    border-color: var(--info-accent);
+    color: #0c181c;
+}
+
+#createRefMovieModal .btn-check:checked+.btn,
+#editRefMovieModal .btn-check:checked+.btn,
+#createRefBookModal .btn-check:checked+.btn,
+#editRefBookModal .btn-check:checked+.btn {
+    background-color: var(--info-accent);
+    border-color: var(--info-accent);
+    color: #0c181c;
+    font-weight: 700;
+}
+
+/* Nötr Tür Kod Rozetleri */
+.badge-code-A,
+.badge-code-Y,
+.badge-code-TR {
+    background-color: #2c303a;
+    color: #cbd5e1;
+    border: 1px solid #3f4452;
+    font-weight: 600;
+}
+
+.btn-primary-accent {
+    background-color: var(--archive-accent);
+    border-color: var(--archive-accent);
+    color: #fff;
+    font-weight: 600;
+}
+
+.btn-primary-accent:hover {
+    background-color: var(--archive-accent-hover);
+    border-color: var(--archive-accent-hover);
+    color: #fff;
+}
+
+/* Koyu Tema Modal ve Form Elemanları */
+.modal-content {
+    background-color: var(--archive-surface);
+    color: var(--archive-text);
+    border: 1px solid var(--archive-border);
+}
+
+.modal-header,
+.modal-footer {
+    border-color: var(--archive-border);
+}
+
+.form-control,
+.form-select {
+    background-color: #121316;
+    border-color: var(--archive-border);
+    color: #ffffff;
+}
+
+.form-control:focus,
+.form-select:focus {
+    background-color: #121316;
+    border-color: var(--focus-accent);
+    color: #ffffff;
+    box-shadow: 0 0 0 0.2rem var(--focus-accent-soft);
+}
+
+/* Sağ Alt Köşe Bildirim (Toast) Kapsayıcısı */
+#toastContainer {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 1090;
+}

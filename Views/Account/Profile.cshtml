@@ -1,0 +1,443 @@
+@*
+ * Dosya Adı: Views/Account/Profile.cshtml
+ * Açıklama: Kullanıcının rolüne göre (Yönetici, Editör veya Standart Üye) özelleşen
+ *           hesap ayarları sayfasıdır. Temel profil bilgilerini, üyelere özel tür
+ *           tercihlerini (Beğenilen / Beğenilmeyen), parola güncelleme ve hesap silme
+ *           işlemlerini yönetir.
+ *@
+
+@model MovieBookArchive.Models.User
+@using MovieBookArchive.Models
+@{
+    // Yetki rolü kontrolleri ve sayfa başlığı
+    bool isAdmin = Model.Role?.RoleName == "Admin";
+    bool isEditor = Model.Role?.RoleName == "Editor";
+    bool isPrivileged = isAdmin || isEditor;
+    ViewData["Title"] = isAdmin ? "Yönetici Profili" : (isEditor ? "Editör Profili" : "Hesap Ayarları");
+
+    // Ülke listesi ve kullanıcı istatistik sayaçları
+    var countries = ViewBag.Countries as List<Country> ?? new List<Country>();
+    int movieCount = ViewBag.MovieCount is int mc ? mc : 0;
+    int bookCount = ViewBag.BookCount is int bc ? bc : 0;
+    int refMovieCount = ViewBag.RefMovieCount is int rmc ? rmc : 0;
+    int myRefMovieCount = ViewBag.MyRefMovieCount is int mrmc ? mrmc : 0;
+    int totalUserCount = ViewBag.TotalUserCount is int tuc ? tuc : 0;
+    int activeAdminCount = ViewBag.ActiveAdminCount is int aac ? aac : 1;
+
+    // Virgülle ayrılmış tür tercihleri hızlı kontrol için HashSet'e dönüştürülür
+    var likedList = (Model.LikedGenres ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    var dislikedList = (Model.DislikedGenres ?? string.Empty)
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // Tür seçim kutucukları için ikon eşleşmeleri
+    var genreCatalog = new (string Name, string Icon)[]
+    {
+        ("Aksiyon", "bi-lightning-charge"), ("Macera", "bi-compass"), ("Animasyon", "bi-stars"),
+        ("Komedi", "bi-emoji-laughing"), ("Suç", "bi-shield-exclamation"), ("Dram", "bi-mask"),
+        ("Aile", "bi-people"), ("Gizem", "bi-question-circle"), ("Romantik", "bi-heart"),
+        ("Bilim Kurgu", "bi-rocket-takeoff"), ("Süper Kahraman", "bi-award"), ("Gerilim", "bi-stopwatch"),
+        ("Korku", "bi-moon-stars"), ("Fantastik", "bi-magic"), ("Tarih", "bi-hourglass-split"),
+        ("Biyografi", "bi-person-lines-fill"), ("Belgesel", "bi-camera-reels"), ("Savaş", "bi-crosshair"),
+        ("Müzikal", "bi-music-note-beamed"), ("Spor", "bi-trophy")
+    };
+
+    string roleNameTr = isAdmin ? "Sistem Yöneticisi" : (isEditor ? "İçerik Editörü" : "Standart Kullanıcı");
+}
+
+@* Sayfa üst başlığı ve role göre değişen özet rozetler *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+    <div>
+        @if (isAdmin)
+        {
+            <h3 class="fw-bold text-white mb-1">
+                <i class="bi bi-shield-check text-admin-accent me-2"></i>Yönetici Hesap ve Güvenlik Ayarları
+            </h3>
+            <p class="text-secondary small mb-0">
+                Yönetici kimlik bilgilerinizi, güvenlik ayarlarınızı ve sistem yönetim kısayollarını düzenleyin
+            </p>
+        }
+        else if (isEditor)
+        {
+            <h3 class="fw-bold text-white mb-1">
+                <i class="bi bi-pencil-square text-info-accent me-2"></i>Editör Hesap ve Kürasyon Profili
+            </h3>
+            <p class="text-secondary small mb-0">Editör hesap bilgilerinizi ve parola güvenliğinizi yönetin</p>
+        }
+        else
+        {
+            <h3 class="fw-bold text-white mb-1">
+                <i class="bi bi-person-gear text-primary me-2"></i>Hesap Detayları ve Tercihler
+            </h3>
+            <p class="text-secondary small mb-0">
+                Profil bilgilerinizi, güvenlik ayarlarınızı ve sevdiğiniz/sevmediğiniz türleri yönetin
+            </p>
+        }
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+        @if (isPrivileged)
+        {
+            @if (isAdmin)
+            {
+                <span class="badge bg-dark border border-secondary px-3 py-2">
+                    <i class="bi bi-people text-admin-accent me-1"></i>@totalUserCount Kayıtlı Hesap
+                </span>
+            }
+            <span class="badge bg-dark border border-secondary px-3 py-2">
+                <i class="bi bi-collection-play text-movie-accent me-1"></i>@refMovieCount Öneri Havuzu Filmi
+                (@myRefMovieCount Katkı)
+            </span>
+            <span class="badge @(isAdmin ? "bg-warning text-dark" : "bg-info-accent-soft") fw-semibold px-3 py-2">
+                @roleNameTr
+            </span>
+        }
+        else
+        {
+            <span class="badge bg-dark border border-secondary px-3 py-2">
+                <i class="bi bi-film text-movie-accent me-1"></i>@movieCount Film
+            </span>
+            <span class="badge bg-dark border border-secondary px-3 py-2">
+                <i class="bi bi-book text-book-accent me-1"></i>@bookCount Kitap
+            </span>
+            <span class="badge bg-primary bg-opacity-25 text-primary border border-primary border-opacity-50 px-3 py-2">
+                @roleNameTr
+            </span>
+        }
+    </div>
+</div>
+
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success py-2 small">@TempData["SuccessMessage"]</div>
+}
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger py-2 small">@TempData["ErrorMessage"]</div>
+}
+
+<div class="row g-4">
+    @* Sol Sütun: Temel Profil Formu, Üye Tür Tercihleri veya Yetkili Kısayolları *@
+    <div class="col-lg-8">
+        <form asp-controller="Account" asp-action="UpdateProfile" method="post">
+            @Html.AntiForgeryToken()
+
+            <div class="archive-card p-4 mb-4">
+                <h5 class="fw-bold text-white mb-3">Hesap Detayları</h5>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">
+                            <i class="bi bi-person-badge text-primary me-1"></i>Görünen Ad
+                        </label>
+                        <input type="text" name="displayName" value="@(Model.DisplayName ?? Model.Username)"
+                               class="form-control" />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">
+                            <i class="bi bi-person text-primary me-1"></i>Kullanıcı Adı
+                        </label>
+                        <input type="text" value="@Model.Username" class="form-control text-secondary" disabled />
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">
+                            <i class="bi bi-envelope text-primary me-1"></i>E-Posta *
+                        </label>
+                        <input type="email" name="email" value="@Model.Email" class="form-control" required />
+                    </div>
+                    @if (!isPrivileged)
+                    {
+                        <div class="col-md-6">
+                            <label class="form-label small text-secondary">
+                                <i class="bi bi-calendar-event text-primary me-1"></i>Doğum Günü
+                            </label>
+                            <input type="date" name="birthDate" value="@Model.BirthDate" class="form-control" />
+                        </div>
+                    }
+                    <div class="col-md-6">
+                        <label class="form-label small text-secondary">
+                            <i class="bi bi-globe text-primary me-1"></i>Konum / Ülke
+                        </label>
+                        <select name="country" class="form-select">
+                            @foreach (var c in countries)
+                            {
+                                var val = $"{c.Name} ({c.Code})";
+                                <option value="@val" selected="@(Model.Country == val)">@val</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small text-secondary">
+                            <i class="bi bi-chat-square-text text-primary me-1"></i>@(isPrivileged ? "Görev Tanımı / Yönetici Notu" : "Hakkımda")
+                        </label>
+                        <textarea name="bio" rows="2" class="form-control"
+                                  placeholder="@(isPrivileged ? "Sistem yönetimi veya veri kürasyonu ile ilgili notunuz..." : "Kısa biyografi veya izleme/okuma notunuz...")">@Model.Bio</textarea>
+                    </div>
+                </div>
+
+                @if (isPrivileged)
+                {
+                    <div class="text-end mt-3 pt-3 border-top border-secondary border-opacity-25">
+                        <button type="submit" class="btn btn-primary-accent px-4 py-2">
+                            <i class="bi bi-check2-circle me-1"></i>Bilgileri Güncelle
+                        </button>
+                    </div>
+                }
+            </div>
+
+            @* Yalnızca standart üyeler için Beğenilen / Beğenilmeyen tür seçim kutucukları *@
+            @if (!isPrivileged)
+            {
+                <div class="archive-card p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">Beğendiğiniz Türler</h5>
+                        <span class="text-secondary small">Tıklayarak seçin veya kaldırın</span>
+                    </div>
+                    <div class="row row-cols-2 row-cols-sm-4 row-cols-md-5 g-2">
+                        @for (int i = 0; i < genreCatalog.Length; i++)
+                        {
+                            var item = genreCatalog[i];
+                            var id = $"like_g_{i}";
+                            bool isChecked = likedList.Contains(item.Name);
+                            <div class="col">
+                                <input type="checkbox" class="btn-check genre-like-check" name="likedGenres" id="@id"
+                                       value="@item.Name" data-genre="@item.Name" @(isChecked ? "checked" : "")
+                                       autocomplete="off" />
+                                <label
+                                    class="btn btn-outline-secondary w-100 py-3 d-flex flex-column align-items-center justify-content-center gap-1 genre-tile"
+                                    for="@id">
+                                    <i class="bi @item.Icon fs-5"></i>
+                                    <span style="font-size: 0.76rem;">@item.Name</span>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="archive-card p-4 mb-4">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h5 class="fw-bold text-white mb-0">Beğenmediğiniz Türler</h5>
+                        <span class="text-secondary small">Uzak durmak istediğiniz türler</span>
+                    </div>
+                    <div class="row row-cols-2 row-cols-sm-4 row-cols-md-5 g-2">
+                        @for (int i = 0; i < genreCatalog.Length; i++)
+                        {
+                            var item = genreCatalog[i];
+                            var id = $"dislike_g_{i}";
+                            bool isChecked = dislikedList.Contains(item.Name);
+                            <div class="col">
+                                <input type="checkbox" class="btn-check genre-dislike-check" name="dislikedGenres" id="@id"
+                                       value="@item.Name" data-genre="@item.Name" @(isChecked ? "checked" : "")
+                                       autocomplete="off" />
+                                <label
+                                    class="btn btn-outline-secondary w-100 py-3 d-flex flex-column align-items-center justify-content-center gap-1 genre-tile-dislike"
+                                    for="@id">
+                                    <i class="bi @item.Icon fs-5"></i>
+                                    <span style="font-size: 0.76rem;">@item.Name</span>
+                                </label>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+                <div class="text-end">
+                    <button type="submit" class="btn btn-primary-accent px-4 py-2">
+                        <i class="bi bi-check2-circle me-1"></i>Değişiklikleri Kaydet
+                    </button>
+                </div>
+            }
+        </form>
+
+        @* Yönetici ve Editör için rol kapsamı ve hızlı erişim kartları *@
+        @if (isPrivileged)
+        {
+            <div class="archive-card p-4">
+                <h5 class="fw-bold text-white mb-3">
+                    <i class="bi bi-sliders text-admin-accent me-2"></i>Yetki Kapsamı ve Hızlı Yönetim
+                </h5>
+                <div class="row g-3 small">
+                    <div class="col-md-6">
+                        <div class="p-3 rounded border border-secondary border-opacity-25 h-100"
+                             style="background: #121316;">
+                            <div class="fw-semibold text-white mb-1">
+                                <i class="bi bi-collection-play text-movie-accent me-1"></i>Ortak Öneri Havuzu
+                            </div>
+                            <p class="text-secondary mb-2">
+                                Üyelere önerilen ortak film ve kitap kataloglarını düzenleyebilir, afiş ekleyebilir ve çift
+                                kayıtları denetleyebilirsiniz.
+                            </p>
+                            <a asp-controller="ReferenceMovie" asp-action="Index" class="btn btn-outline-light btn-sm">
+                                Film Öneri Havuzuna Git
+                            </a>
+                        </div>
+                    </div>
+                    @if (isAdmin)
+                    {
+                        <div class="col-md-6">
+                            <div class="p-3 rounded border border-secondary border-opacity-25 h-100"
+                                 style="background: #121316;">
+                                <div class="fw-semibold text-white mb-1">
+                                    <i class="bi bi-people-fill text-admin-accent me-1"></i>Kullanıcı ve Rol Denetimi
+                                </div>
+                                <p class="text-secondary mb-2">
+                                    Yeni hesap oluşturabilir, Editör/Yönetici rolü atayabilir, parola sıfırlayabilir veya
+                                    hesapları silebilirsiniz.
+                                </p>
+                                <a asp-controller="User" asp-action="Index" class="btn btn-outline-warning btn-sm">
+                                    Kullanıcı Yönetimine Git
+                                </a>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @* Sağ Sütun: Parola Güncelleme ve Tek Aktif Yönetici Korumalı Hesap Silme Kartı *@
+    <div class="col-lg-4">
+        <div class="archive-card p-4 mb-4">
+            <h5 class="fw-bold text-white mb-3">
+                <i class="bi bi-shield-lock text-admin-accent me-2"></i>Parola Değiştir
+            </h5>
+            <form asp-controller="Account" asp-action="ChangePassword" method="post">
+                @Html.AntiForgeryToken()
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">Mevcut Parola</label>
+                    <div class="input-group input-group-sm">
+                        <input type="password" name="currentPassword" id="curPwd" class="form-control" required />
+                        <button type="button" class="btn btn-outline-secondary toggle-profile-pwd"
+                                data-target="#curPwd">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">Yeni Parola</label>
+                    <div class="input-group input-group-sm">
+                        <input type="password" name="newPassword" id="newProfilePwd" class="form-control" required />
+                        <button type="button" class="btn btn-outline-secondary toggle-profile-pwd"
+                                data-target="#newProfilePwd">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                    <small class="text-secondary d-block mt-1" style="font-size: 0.71rem;">
+                        En az 8 karakter, büyük/küçük harf, rakam ve özel karakter.
+                    </small>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label small text-secondary">Yeni Parola Tekrar</label>
+                    <div class="input-group input-group-sm">
+                        <input type="password" name="confirmNewPassword" id="confProfilePwd" class="form-control"
+                               required />
+                        <button type="button" class="btn btn-outline-secondary toggle-profile-pwd"
+                                data-target="#confProfilePwd">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-warning text-dark fw-semibold btn-sm w-100">
+                    Parolayı Güncelle
+                </button>
+            </form>
+        </div>
+
+        @if (isAdmin && activeAdminCount <= 1)
+        {
+            <div class="archive-card p-4 border border-warning border-opacity-50">
+                <h6 class="fw-bold text-admin-accent mb-2">
+                    <i class="bi bi-lock-fill me-1"></i>Yönetici Hesap Koruması
+                </h6>
+                <p class="text-secondary small mb-0">
+                    Sistemdeki <strong>tek aktif yönetici</strong> olduğunuz için bu hesap silinemez ve rolü düşürülemez.
+                    Başka bir hesaba Yönetici yetkisi vermek için
+                    <a asp-controller="User" asp-action="Index"
+                       class="text-admin-accent text-decoration-none fw-semibold">Kullanıcı Yönetimi</a>
+                    ekranını kullanabilirsiniz.
+                </p>
+            </div>
+        }
+        else
+        {
+            <div class="archive-card p-4 border border-danger border-opacity-50">
+                <h6 class="fw-bold text-danger mb-2">
+                    <i class="bi bi-exclamation-octagon me-1"></i>Hesabı Kalıcı Olarak Sil
+                </h6>
+                <p class="text-secondary small mb-3">
+                    Hesabınızı sildiğinizde kişisel arşiv kayıtlarınız kaldırılır. Ortak öneri havuzuna aktarılan kayıtlar
+                    korunur.
+                </p>
+                <form asp-controller="Account" asp-action="DeleteAccount" method="post"
+                      onsubmit="return confirm('Hesabınız kalıcı olarak silinecek. Emin misiniz?');">
+                    @Html.AntiForgeryToken()
+                    <div class="mb-2">
+                        <input type="password" name="confirmPassword" class="form-control form-control-sm"
+                               placeholder="Onay için mevcut parolanız" required />
+                    </div>
+                    <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                        <i class="bi bi-trash me-1"></i>Hesabımı Sil
+                    </button>
+                </form>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <style>
+        .genre-tile,
+        .genre-tile-dislike {
+            background-color: #141519;
+            border-color: #2b2e36;
+            color: #c7ccd6;
+            border-radius: 12px;
+            transition: all 0.15s ease;
+        }
+
+        .genre-like-check:checked+.genre-tile {
+            background-color: rgba(25, 135, 84, 0.22);
+            border-color: #198754;
+            color: #ffffff;
+            font-weight: 600;
+        }
+
+        .genre-dislike-check:checked+.genre-tile-dislike {
+            background-color: rgba(220, 53, 69, 0.22);
+            border-color: #dc3545;
+            color: #ffffff;
+            font-weight: 600;
+        }
+    </style>
+    <script>
+        // Parola göster/gizle ve beğenilen/beğenilmeyen türler arası karşılıklı dışlama kontrolü
+        $(function () {
+            $('.toggle-profile-pwd').click(function () {
+                const input = $($(this).data('target'));
+                const icon = $(this).find('i');
+                if (input.attr('type') === 'password') {
+                    input.attr('type', 'text');
+                    icon.removeClass('bi-eye').addClass('bi-eye-slash');
+                } else {
+                    input.attr('type', 'password');
+                    icon.removeClass('bi-eye-slash').addClass('bi-eye');
+                }
+            });
+
+            $('.genre-like-check').change(function () {
+                if ($(this).is(':checked')) {
+                    const g = $(this).data('genre');
+                    $(`.genre-dislike-check[data-genre="${g}"]`).prop('checked', false);
+                }
+            });
+
+            $('.genre-dislike-check').change(function () {
+                if ($(this).is(':checked')) {
+                    const g = $(this).data('genre');
+                    $(`.genre-like-check[data-genre="${g}"]`).prop('checked', false);
+                }
+            });
+        });
+    </script>
+}

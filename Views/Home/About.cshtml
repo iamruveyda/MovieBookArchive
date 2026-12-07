@@ -1,0 +1,168 @@
+@*
+ * Dosya Adı: Views/Home/About.cshtml
+ * Açıklama: Otium'un felsefesini ve altı temel modülünü (Film Arşivi, Kitap Arşivi,
+ *           İstatistikler, Koleksiyonlar, Ortak Referans Havuzu, Veri Gizliliği) tanıtan sayfadır.
+ *@
+
+@{
+    ViewData["Title"] = "Otium Nedir?";
+    bool isAuthenticated = User.Identity != null && User.Identity.IsAuthenticated;
+}
+
+<style>
+    .about-justify {
+        text-align: justify;
+        text-justify: inter-word;
+        hyphens: auto;
+        line-height: 1.65;
+    }
+</style>
+
+<div class="container py-4">
+    @* Ziyaretçi modunda üst menü gizli olduğu için kompakt karşılama şeridi gösterilir *@
+    @if (!isAuthenticated)
+    {
+        <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+            <a asp-controller="Home" asp-action="Index" class="text-decoration-none">
+                <img src="~/images/otium-logo.png" alt="Otium" style="height: 38px; width: auto; object-fit: contain;" />
+            </a>
+            <div class="d-flex gap-2">
+                <a asp-controller="Auth" asp-action="Login"
+                   class="btn btn-outline-light btn-sm rounded-pill px-3 text-decoration-none">
+                    Giriş Yap
+                </a>
+                <a asp-controller="Auth" asp-action="Register"
+                   class="btn btn-sm rounded-pill px-3 fw-bold text-decoration-none"
+                   style="background-color: var(--book-accent); color: #161224;">
+                    Arşivimi Aç
+                </a>
+            </div>
+        </div>
+    }
+
+    @* Üst tanıtım ve kavram açıklaması kartı *@
+    <div class="archive-card p-4 p-md-5 mb-4"
+         style="background: radial-gradient(circle at 90% 15%, rgba(195, 166, 250, 0.14), transparent 45%), radial-gradient(circle at 10% 85%, rgba(126, 224, 163, 0.12), transparent 45%), var(--archive-surface);">
+        <div class="d-flex flex-column flex-md-row align-items-start align-items-md-center gap-4">
+            <div class="rounded-4 p-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                 style="width: 72px; height: 72px; background: var(--agenda-accent-soft); border: 1px solid rgba(231, 216, 192, 0.3);">
+                <i class="bi bi-journal-richtext fs-1 text-agenda-accent"></i>
+            </div>
+            <div class="flex-grow-1">
+                <h1 class="fw-bold text-white mb-2">Otium Nedir?</h1>
+                <p class="text-secondary fs-6 mb-0 about-justify" style="max-width: 820px;">
+                    <strong class="text-agenda-accent">Otium</strong> (okunuşu: <em>otiyum</em>), Latincede insanın
+                    kendine ayırdığı boş vakit anlamına gelir. Okumaya, izlemeye ve düşünmeye ayrılan bu sakin zamanı
+                    tek bir yerde toplar. İzlediğin filmleri ve okuduğun kitapları kendi defterin gibi arşivler,
+                    puanlarını, aklında kalan replikleri, sayfa kenarı alıntılarını ve izleme-okuma takvimini düzenli
+                    biçimde saklarsın.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    @* Sistem özelliklerini tanıtan 6 modül kartı *@
+    <div class="row g-3 mb-4">
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: var(--movie-accent-soft); color: var(--movie-accent);">
+                        <i class="bi bi-film fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">Film Arşivi</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Senaryo, oyunculuk ve yönetmenlik gibi 8 ayrı başlıkta buçuklu yıldız verirsin. Unutulmaz replikleri
+                    dakikasıyla not eder, sahne yorumlarını ve izleme mekânını kaydedersin.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: var(--book-accent-soft); color: var(--book-accent);">
+                        <i class="bi bi-book fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">Kitap Arşivi</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Kurgu, üslup, atmosfer ve çeviri gibi 8 farklı kriterle değerlendirme yaparsın. Altını çizdiğin
+                    cümleleri sayfa numarasıyla saklar, favori karakterlerini eklersin.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: var(--agenda-accent-soft); color: var(--agenda-accent);">
+                        <i class="bi bi-calendar3 fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">İstatistikler</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Türkçe mini takvimden hangi gün ne izlediğini veya bitirdiğini takip edersin. Aylık grafikler yıl
+                    içindeki temponu gösterir, rastgele alıntı kutusu eski notlarını hatırlatır.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: rgba(255, 255, 255, 0.06); color: var(--archive-text);">
+                        <i class="bi bi-collection fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">Koleksiyonlar</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Yalnızca sana görünen özel koleksiyonlarla filmlerini ve kitaplarını kendi açtığın raflara
+                    ayırırsın. İstediğin başlığa tıkladığında eserlerin anında filtrelenir.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: rgba(103, 212, 232, 0.14); color: var(--info-accent);">
+                        <i class="bi bi-database fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">Ortak Referans Havuzu</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Yönetici ve editörlerin güncellediği ortak katalog sayesinde yeni kayıt eklerken yönetmen, yazar,
+                    sayfa sayısı ve afiş gibi temel bilgiler formuna otomatik gelir.
+                </p>
+            </div>
+        </div>
+
+        <div class="col-md-6 col-lg-4">
+            <div class="archive-card p-4 h-100 d-flex flex-column">
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                         style="width: 44px; height: 44px; background: rgba(230, 182, 85, 0.14); color: var(--admin-accent);">
+                        <i class="bi bi-shield-lock fs-5"></i>
+                    </div>
+                    <h5 class="fw-bold text-white mb-0">Veri Gizliliği</h5>
+                </div>
+                <p class="text-secondary small mb-0 about-justify">
+                    Yazdığın incelemeler, verdiğin puanlar ve oluşturduğun koleksiyonlar yalnızca kendi hesabına
+                    bağlıdır. Başka kullanıcılar senin kişisel arşiv defterini göremez.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="text-center">
+        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light btn-sm px-4 text-decoration-none">
+            <i class="bi bi-arrow-left me-1"></i>@(isAuthenticated ? "Ana Sayfaya Dön" : "Karşılama Ekranına Dön")
+        </a>
+    </div>
+</div>

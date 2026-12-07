@@ -1,0 +1,267 @@
+@using MovieBookArchive.Models
+@{
+    var categories = ViewBag.Categories as List<Category> ?? new List<Category>();
+    var bookGenreList = ViewBag.BookGenreList as string[] ?? Array.Empty<string>();
+}
+
+@* Kişisel Arşive Yeni Kitap Ekleme Penceresi *@
+<div class="modal fade" id="createBookModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title fw-bold"><i class="bi bi-book text-book-accent me-2"></i>Kişisel Arşive Kitap
+                    Ekle</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <form id="createBookForm" enctype="multipart/form-data">
+                        <input type="hidden" name="referenceBookId" id="createReferenceBookId" />
+                        <div class="row g-3">
+                            <div class="col-md-6 position-relative">
+                                <label class="form-label small text-secondary">Kitabın Adı (Yerel / Okunan Baskı) *</label>
+                                <input type="text" name="title" id="createBookTitle" class="form-control" autocomplete="off"
+                                       required />
+                                <div id="bookSuggestionBox" class="list-group position-absolute w-100 shadow-lg d-none"
+                                     style="z-index: 1060; max-height: 220px; overflow-y: auto;"></div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label small text-secondary">Özgün İsmi (Orijinal Dil)</label>
+                                <input type="text" name="originalTitle" id="createBookOriginalTitle" class="form-control" />
+                            </div>
+
+                            <div class="col-md-5">
+                                <label class="form-label small text-secondary">Yazarı</label>
+                                <input type="text" name="authorName" id="createBookAuthor" class="form-control"
+                                       placeholder="Örn: Stefan Zweig" />
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small text-secondary">Seri Adı</label>
+                                <input type="text" name="seriesName" id="createBookSeriesName" list="bookSeriesDatalist"
+                                       class="form-control" placeholder="Örn: Açlık Oyunları (The Hunger Games)" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small text-secondary">Seri No</label>
+                                <input type="number" name="seriesNo" id="createBookSeriesNo" class="form-control" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Yayınevi</label>
+                                <input type="text" name="publisher" id="createBookPublisher" class="form-control"
+                                       placeholder="Örn: Pegasus Yayınları" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Basım No: Ay.Tarih</label>
+                                <input type="text" name="editionDate" id="createBookEdition" class="form-control"
+                                       placeholder="Örn: 27: Mart.2012" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small text-secondary">Sayfa</label>
+                                <input type="number" name="pageCount" id="createBookPageCount" class="form-control" />
+                            </div>
+                            <div class="col-md-2">
+                                <label class="form-label small text-secondary">Kitle</label>
+                                <select name="targetAudience" id="createBookAudience" class="form-select">
+                                    <option value="Y">Genel Okur (Y)</option>
+                                    <option value="G">Gençlik (G)</option>
+                                    <option value="Ç">Çocuk (Ç)</option>
+                                </select>
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Çevirmen</label>
+                                <input type="text" name="translator" id="createBookTranslator" class="form-control" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Editör / Hazırlayan</label>
+                                <input type="text" name="editorName" id="createBookEditor" class="form-control" />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Çizer / İllüstrasyon</label>
+                                <input type="text" name="illustrator" id="createBookIllustrator" class="form-control" />
+                            </div>
+
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Okunan Baskı Dili</label>
+                                <input type="text" name="language" id="createBookLanguage" class="form-control" value="TR"
+                                       placeholder="TR, EN..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Koleksiyon / Raf Seçimi</label>
+                                <select name="categoryId" id="createBookCategorySelect" class="form-select">
+                                    <option value="">-- Koleksiyon Yok --</option>
+                                    @foreach (var cat in categories)
+                                    {
+                                        <option value="@cat.Id">@cat.Name</option>
+                                    }
+                                    <option value="-1">+ Yeni Koleksiyon Oluştur...</option>
+                                </select>
+                                <input type="text" name="newCollectionName" id="createBookNewCollection"
+                                       class="form-control form-control-sm mt-2 d-none"
+                                       placeholder="Yeni koleksiyon adını yazın..." />
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small text-secondary">Kapak Görselleri (WebP)</label>
+                                <input type="file" name="coverFiles" class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                                       multiple />
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label small text-secondary mb-1">Kitap Türleri (Tıklayarak Çoklu
+                                    Seçin)</label>
+                                    <div class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                         style="background: #121316;">
+                                        @for (int i = 0; i < bookGenreList.Length; i++)
+                                        {
+                                            var g = bookGenreList[i];
+                                            var gid = $"cbg_{i}";
+                                            <input type="checkbox" class="btn-check" name="genres" id="@gid" value="@g"
+                                                   autocomplete="off">
+                                            <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@gid"
+                                                   style="font-size: 0.76rem;">@g</label>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                        <button type="button" id="btnSaveBook" class="btn btn-book-accent">Kaydet</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* Kişisel Kitap Düzenleme ve Silme Pencereleri *@
+        <div class="modal fade" id="editBookModal" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title fw-bold">Kitap Bilgilerini Düzenle</h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <form id="editBookForm" enctype="multipart/form-data">
+                            <input type="hidden" name="id" id="editBookId" />
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="form-label small text-secondary">Kitabın Adı *</label>
+                                    <input type="text" name="title" id="editBookTitle" class="form-control" required />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label small text-secondary">Özgün İsmi</label>
+                                    <input type="text" name="originalTitle" id="editBookOriginalTitle" class="form-control" />
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label small text-secondary">Yazarı</label>
+                                    <input type="text" name="authorName" id="editBookAuthor" class="form-control" />
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label small text-secondary">Seri Adı</label>
+                                    <input type="text" name="seriesName" id="editBookSeriesName" list="bookSeriesDatalist"
+                                           class="form-control" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small text-secondary">Seri No</label>
+                                    <input type="number" name="seriesNo" id="editBookSeriesNo" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Yayınevi</label>
+                                    <input type="text" name="publisher" id="editBookPublisher" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Basım No: Ay.Tarih</label>
+                                    <input type="text" name="editionDate" id="editBookEdition" class="form-control" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small text-secondary">Sayfa</label>
+                                    <input type="number" name="pageCount" id="editBookPageCount" class="form-control" />
+                                </div>
+                                <div class="col-md-2">
+                                    <label class="form-label small text-secondary">Kitle</label>
+                                    <select name="targetAudience" id="editBookAudience" class="form-select">
+                                        <option value="Y">Genel Okur (Y)</option>
+                                        <option value="G">Gençlik (G)</option>
+                                        <option value="Ç">Çocuk (Ç)</option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Çevirmen</label>
+                                    <input type="text" name="translator" id="editBookTranslator" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Editör / Hazırlayan</label>
+                                    <input type="text" name="editorName" id="editBookEditor" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Çizer / İllüstrasyon</label>
+                                    <input type="text" name="illustrator" id="editBookIllustrator" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Okunan Baskı Dili</label>
+                                    <input type="text" name="language" id="editBookLanguage" class="form-control" />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Koleksiyon / Raf Seçimi</label>
+                                    <select name="categoryId" id="editBookCategorySelect" class="form-select">
+                                        <option value="">-- Koleksiyon Yok --</option>
+                                        @foreach (var cat in categories)
+                                        {
+                                            <option value="@cat.Id">@cat.Name</option>
+                                        }
+                                        <option value="-1">+ Yeni Koleksiyon Oluştur...</option>
+                                    </select>
+                                    <input type="text" name="newCollectionName" id="editBookNewCollection"
+                                           class="form-control form-control-sm mt-2 d-none"
+                                           placeholder="Yeni koleksiyon adını yazın..." />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label small text-secondary">Yeni Kapak Ekle (WebP)</label>
+                                    <input type="file" name="coverFiles" class="form-control" accept=".jpg,.jpeg,.png,.webp"
+                                           multiple />
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label small text-secondary mb-1">Kitap Türleri</label>
+                                    <div class="d-flex flex-wrap gap-1 p-2 rounded border border-secondary border-opacity-25"
+                                         style="background: #121316;">
+                                        @for (int i = 0; i < bookGenreList.Length; i++)
+                                        {
+                                            var g = bookGenreList[i];
+                                            var gid = $"ebg_{i}";
+                                            <input type="checkbox" class="btn-check edit-book-genre-check" name="genres" id="@gid"
+                                                   value="@g" autocomplete="off">
+                                            <label class="btn btn-outline-secondary btn-sm py-0 px-2" for="@gid"
+                                                   style="font-size: 0.76rem;">@g</label>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                        <button type="button" id="btnUpdateBook" class="btn btn-book-accent">Güncelle</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="deleteBookModal" tabindex="-1">
+            <div class="modal-dialog modal-sm">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h6 class="modal-title fw-bold text-danger">Kitabı Sil</h6>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body small">
+                        <input type="hidden" id="deleteBookId" />
+                        <strong id="deleteBookTitle" class="text-white"></strong> adlı kitabı kişisel arşivinizden silmek
+                        istediğinize emin misiniz?
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                        <button type="button" id="btnConfirmDeleteBook" class="btn btn-danger btn-sm">Evet, Sil</button>
+                    </div>
+                </div>
+            </div>
+        </div>

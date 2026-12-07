@@ -1,0 +1,357 @@
+@*
+ * Dosya Adı: Views/Category/Index.cshtml
+ * Açıklama: Kullanıcının kişisel film ve kitap koleksiyonlarını (raflarını) Görsel Raf
+ *           veya Ayrıntılı Liste görünümünde yönetmesini, yeni koleksiyon oluşturmasını,
+ *           yeniden adlandırmasını ve silmesini sağlayan arayüzdür.
+ *@
+
+@model IEnumerable<MovieBookArchive.Models.Category>
+@{
+    ViewData["Title"] = "Koleksiyonlarım";
+    var activeTab = ViewBag.ActiveTab as string ?? "MOVIE";
+    var viewMode = ViewBag.ViewMode as string ?? "SHELF";
+    int movieCollectionCount = ViewBag.MovieCollectionCount is int mCount ? mCount : 0;
+    int bookCollectionCount = ViewBag.BookCollectionCount is int bCount ? bCount : 0;
+}
+
+@* Sayfa üst başlığı ve yeni koleksiyon oluşturma butonu *@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <div>
+        <h3 class="fw-bold text-white mb-1"><i class="bi bi-collection text-warning me-2"></i>Koleksiyonlarım</h3>
+        <p class="text-secondary small mb-0">Size özel film ve kitap koleksiyonlarınızı düzenleyin</p>
+    </div>
+    <button class="btn btn-warning fw-semibold text-dark" data-bs-toggle="modal" data-bs-target="#createCategoryModal">
+        <i class="bi bi-plus-lg me-1"></i>Yeni koleksiyon oluştur
+    </button>
+</div>
+
+@* Medya türü (Film / Kitap) ve görünüm modu (Görsel / Liste) seçimi *@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div class="d-flex gap-2">
+        <a asp-action="Index" asp-route-mediaType="MOVIE" asp-route-viewMode="@viewMode"
+           class="btn btn-sm @(activeTab == "MOVIE" ? "btn-movie-accent" : "btn-outline-secondary text-white")">
+            <i class="bi bi-film me-1"></i>Film Koleksiyonlarım (@movieCollectionCount)
+        </a>
+        <a asp-action="Index" asp-route-mediaType="BOOK" asp-route-viewMode="@viewMode"
+           class="btn btn-sm @(activeTab == "BOOK" ? "btn-book-accent" : "btn-outline-secondary text-white")">
+            <i class="bi bi-book me-1"></i>Kitap Koleksiyonlarım (@bookCollectionCount)
+        </a>
+    </div>
+
+    <div class="btn-group btn-group-sm" role="group">
+        <a asp-action="Index" asp-route-mediaType="@activeTab" asp-route-viewMode="SHELF"
+           class="btn @(viewMode == "SHELF" ? "btn-warning text-dark fw-semibold" : "btn-outline-secondary text-white")">
+            <i class="bi bi-images me-1"></i>Görsel Görünüm
+        </a>
+        <a asp-action="Index" asp-route-mediaType="@activeTab" asp-route-viewMode="LIST"
+           class="btn @(viewMode == "LIST" ? "btn-warning text-dark fw-semibold" : "btn-outline-secondary text-white")">
+            <i class="bi bi-list-ul me-1"></i>Ayrıntılı Liste
+        </a>
+    </div>
+</div>
+
+@if (!Model.Any())
+{
+    <div class="archive-card p-5 text-center text-secondary">
+        <i class="bi bi-collection display-3 d-block mb-3 opacity-50"></i>
+        <h5 class="text-white">Henüz @(activeTab == "MOVIE" ? "Film" : "Kitap") Koleksiyonunuz Yok</h5>
+        <p class="small mb-0">Yukarıdaki butondan ilk koleksiyonunuzu oluşturabilirsiniz.</p>
+    </div>
+}
+else if (viewMode == "LIST")
+{
+    @* Ayrıntılı tablo görünümü *@
+    <div class="archive-card p-3">
+        <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+                <thead>
+                    <tr class="text-secondary small">
+                        <th>Koleksiyon Adı</th>
+                        <th>İçerik Sayısı</th>
+                        <th>Son Eklenenler</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var col in Model)
+                    {
+                        int itemCount = activeTab == "MOVIE" ? col.Movies.Count : col.Books.Count;
+                        var previewNames = activeTab == "MOVIE"
+                            ? col.Movies.OrderByDescending(x => x.CreatedAt).Take(4).Select(x => x.OriginalTitle)
+                            : col.Books.OrderByDescending(x => x.CreatedAt).Take(4).Select(x => x.Title);
+
+                        <tr>
+                            <td>
+                                @if (activeTab == "MOVIE")
+                                {
+                                    <a asp-controller="Movie" asp-action="Index" asp-route-categoryId="@col.Id"
+                                       class="fw-bold text-white text-decoration-none">
+                                        @col.Name <i class="bi bi-chevron-right small text-movie-accent ms-1"></i>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <a asp-controller="Book" asp-action="Index" asp-route-categoryId="@col.Id"
+                                       class="fw-bold text-white text-decoration-none">
+                                        @col.Name <i class="bi bi-chevron-right small text-book-accent ms-1"></i>
+                                    </a>
+                                }
+                            </td>
+                            <td><span class="badge bg-dark border border-secondary">@itemCount eser</span></td>
+                            <td class="small text-secondary">@(previewNames.Any() ? string.Join(", ", previewNames) : "Henüz eser eklenmemiş")</td>
+                            <td class="text-end">
+                                <button class="btn btn-outline-light btn-sm btn-edit-cat" data-id="@col.Id"
+                                        data-name="@col.Name" data-mediatype="@col.MediaType">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                                <button class="btn btn-outline-danger btn-sm ms-1 btn-delete-cat" data-id="@col.Id"
+                                        data-name="@col.Name">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+else
+{
+    @* Görsel raf görünümü: Her koleksiyonun son 6 eserini kapaklarıyla sergiler *@
+    <div class="d-flex flex-column gap-4">
+        @foreach (var col in Model)
+        {
+            int itemCount = activeTab == "MOVIE" ? col.Movies.Count : col.Books.Count;
+
+            <div class="archive-card p-3">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        @if (activeTab == "MOVIE")
+                        {
+                            <a asp-controller="Movie" asp-action="Index" asp-route-categoryId="@col.Id"
+                               class="text-decoration-none d-inline-flex align-items-center gap-2">
+                                <h5 class="fw-bold text-white mb-0">@col.Name</h5>
+                                <i class="bi bi-chevron-right text-movie-accent"></i>
+                            </a>
+                        }
+                        else
+                        {
+                            <a asp-controller="Book" asp-action="Index" asp-route-categoryId="@col.Id"
+                               class="text-decoration-none d-inline-flex align-items-center gap-2">
+                                <h5 class="fw-bold text-white mb-0">@col.Name</h5>
+                                <i class="bi bi-chevron-right text-book-accent"></i>
+                            </a>
+                        }
+                        <span class="text-secondary small d-block"><i class="bi bi-layers me-1"></i>@itemCount kayıt</span>
+                    </div>
+
+                    <div class="d-flex align-items-center gap-1">
+                        <button class="btn btn-outline-secondary btn-sm text-white btn-edit-cat" data-id="@col.Id"
+                                data-name="@col.Name" data-mediatype="@col.MediaType" title="Düzenle">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-outline-danger btn-sm btn-delete-cat" data-id="@col.Id" data-name="@col.Name"
+                                title="Sil">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+
+                @if (itemCount == 0)
+                {
+                    <div class="py-3 text-center text-secondary small border border-secondary border-opacity-25 rounded"
+                         style="background: #121316;">
+                        Bu koleksiyonda henüz eser bulunmuyor.
+                    </div>
+                }
+                else if (activeTab == "MOVIE")
+                {
+                    <div class="row row-cols-2 row-cols-sm-4 row-cols-md-6 g-2">
+                        @foreach (var m in col.Movies.OrderByDescending(x => x.CreatedAt).Take(6))
+                        {
+                            var poster = m.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ?? m.CoverImage;
+                            <div class="col">
+                                <a asp-controller="Movie" asp-action="Details" asp-route-id="@m.Id"
+                                   class="text-decoration-none d-block">
+                                    <div class="rounded overflow-hidden border border-secondary border-opacity-25 mb-1"
+                                         style="aspect-ratio: 2/3; background: #121316;">
+                                        @if (!string.IsNullOrEmpty(poster))
+                                        {
+                                            <img src="@poster" alt="@m.OriginalTitle" class="w-100 h-100 object-fit-cover" />
+                                        }
+                                        else
+                                        {
+                                            <div class="w-100 h-100 d-flex flex-column justify-content-end p-2">
+                                                <span class="fw-bold text-white small lh-sm">@m.OriginalTitle</span>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="small text-secondary text-truncate">@m.ReleaseYear • @m.OriginalTitle</div>
+                                </a>
+                            </div>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="row row-cols-2 row-cols-sm-4 row-cols-md-6 g-2">
+                        @foreach (var b in col.Books.OrderByDescending(x => x.CreatedAt).Take(6))
+                        {
+                            var cover = b.MediaImages.OrderByDescending(i => i.IsPrimary).FirstOrDefault()?.ImagePath ?? b.CoverImage;
+                            <div class="col">
+                                <a asp-controller="Book" asp-action="Details" asp-route-id="@b.Id" class="text-decoration-none d-block">
+                                    <div class="rounded overflow-hidden border border-secondary border-opacity-25 mb-1"
+                                         style="aspect-ratio: 2/3; background: #121316;">
+                                        @if (!string.IsNullOrEmpty(cover))
+                                        {
+                                            <img src="@cover" alt="@b.Title" class="w-100 h-100 object-fit-cover" />
+                                        }
+                                        else
+                                        {
+                                            <div class="w-100 h-100 d-flex flex-column justify-content-end p-2">
+                                                <span class="fw-bold text-white small lh-sm">@b.Title</span>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="small text-secondary text-truncate">@(b.PageCount.HasValue ? $"{b.PageCount} s. • " :
+                                                                "")@b.Title</div>
+                                    </a>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @* Yeni Koleksiyon Oluşturma Modalı *@
+    <div class="modal fade" id="createCategoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Yeni koleksiyon oluştur</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary">Koleksiyon Adı *</label>
+                        <input type="text" id="createCatName" class="form-control"
+                               placeholder="Örn: Başyapıtlar, Çizgi Filmler..." />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-secondary">Koleksiyon Türü *</label>
+                        <select id="createCatMediaType" class="form-select">
+                            <option value="MOVIE" selected="@(activeTab == "MOVIE")">Film Koleksiyonu</option>
+                            <option value="BOOK" selected="@(activeTab == "BOOK")">Kitap Koleksiyonu</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnSaveCategory"
+                            class="btn btn-warning fw-semibold text-dark">Oluştur</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Koleksiyon Düzenleme Modalı *@
+    <div class="modal fade" id="editCategoryModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Koleksiyonu Düzenle</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" id="editCatId" />
+                    <div class="mb-3">
+                        <label class="form-label small text-secondary">Koleksiyon Adı *</label>
+                        <input type="text" id="editCatName" class="form-control" />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label small text-secondary">Koleksiyon Türü *</label>
+                        <select id="editCatMediaType" class="form-select">
+                            <option value="MOVIE">Film Koleksiyonu</option>
+                            <option value="BOOK">Kitap Koleksiyonu</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">İptal</button>
+                    <button type="button" id="btnUpdateCategory"
+                            class="btn btn-warning fw-semibold text-dark">Güncelle</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @* Koleksiyon Silme Onay Modalı *@
+    <div class="modal fade" id="deleteCategoryModal" tabindex="-1">
+        <div class="modal-dialog modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h6 class="modal-title fw-bold text-danger">Koleksiyonu Sil</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body small">
+                    <input type="hidden" id="deleteCatId" />
+                    <strong id="deleteCatName" class="text-white"></strong> koleksiyonunu silmek istediğinize emin misiniz?
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Vazgeç</button>
+                    <button type="button" id="btnConfirmDeleteCategory" class="btn btn-danger btn-sm">Evet, Sil</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @section Scripts {
+        <script>
+            // Koleksiyon ekleme, düzenleme ve silme AJAX istekleri
+            $(function () {
+                $('#btnSaveCategory').click(function () {
+                    const name = $('#createCatName').val().trim();
+                    const mediaType = $('#createCatMediaType').val();
+                    if (!name) { showToast('Koleksiyon adı zorunludur.', false); return; }
+                    $.post('/Category/Create', { name: name, mediaType: mediaType }, function (res) {
+                        showToast(res.message, res.success);
+                        if (res.success) setTimeout(() => location.reload(), 600);
+                    });
+                });
+
+                $('.btn-edit-cat').click(function () {
+                    $('#editCatId').val($(this).data('id'));
+                    $('#editCatName').val($(this).data('name'));
+                    $('#editCatMediaType').val($(this).data('mediatype'));
+                    new bootstrap.Modal('#editCategoryModal').show();
+                });
+
+                $('#btnUpdateCategory').click(function () {
+                    $.post('/Category/Edit', {
+                        id: $('#editCatId').val(),
+                        name: $('#editCatName').val().trim(),
+                        mediaType: $('#editCatMediaType').val()
+                    }, function (res) {
+                        showToast(res.message, res.success);
+                        if (res.success) setTimeout(() => location.reload(), 600);
+                    });
+                });
+
+                $('.btn-delete-cat').click(function () {
+                    $('#deleteCatId').val($(this).data('id'));
+                    $('#deleteCatName').text($(this).data('name'));
+                    new bootstrap.Modal('#deleteCategoryModal').show();
+                });
+
+                $('#btnConfirmDeleteCategory').click(function () {
+                    $.post('/Category/Delete', { id: $('#deleteCatId').val() }, function (res) {
+                        showToast(res.message, res.success);
+                        if (res.success) setTimeout(() => location.reload(), 600);
+                    });
+                });
+            });
+        </script>
+    }

@@ -1,0 +1,264 @@
+﻿@*
+ * Dosya Adı: Views/Shared/_Layout.cshtml
+ * Açıklama: Tüm sayfalarda ortak kullanılan ana HTML5/Bootstrap 5 yerleşim şablonudur.
+ *           Oturum ve rol durumuna göre (Üye, Editör, Yönetici) dinamik üst menüyü,
+ *           ortak bildirim (Toast) mekanizmasını ve alt bilgi (Footer) alanını yönetir.
+ *@
+
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="dark">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Otium</title>
+
+    <!-- Yerel yazı tipleri ve temel arayüz stil dosyaları -->
+    <link rel="stylesheet" href="~/lib/fonts/fonts.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+
+    <!-- Yerel tarih seçici (Flatpickr) koyu tema stil dosyaları -->
+    <link rel="stylesheet" href="~/lib/flatpickr/css/flatpickr.min.css" />
+    <link rel="stylesheet" href="~/lib/flatpickr/css/dark.css" />
+
+    <!-- Yerel ikon kütüphaneleri -->
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/lib/font-awesome/css/all.min.css" />
+
+    <!-- Uygulamaya özel stil tanımlamaları -->
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+
+<body>
+    @{
+        // Aktif sayfa vurgusu ve rol bazlı menü görünürlüğü için oturum bilgileri okunur
+        var currentController = ViewContext.RouteData.Values["controller"]?.ToString();
+        bool isAuthenticated = User.Identity != null && User.Identity.IsAuthenticated;
+        bool isAdmin = User.IsInRole("Admin");
+        bool isEditor = User.IsInRole("Editor");
+        bool isPrivileged = isAdmin || isEditor;
+        bool isManagementActive = currentController == "Analytics" || currentController == "ReferenceMovie" ||
+                                  currentController == "ReferenceBook" || currentController == "User";
+    }
+
+    @* Üst Navigasyon Çubuğu: Yalnızca oturum açmış kullanıcılara gösterilir *@
+    @if (isAuthenticated)
+    {
+        <header>
+            <nav class="navbar navbar-expand-lg navbar-archive sticky-top">
+                <div class="container">
+                    <a class="navbar-brand text-decoration-none py-0" asp-controller="Home" asp-action="Index">
+                        <img src="~/images/otium-logo.png" alt="Otium"
+                             style="height: 48px; width: auto; object-fit: contain;" />
+                    </a>
+                    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+
+                    <div class="collapse navbar-collapse" id="mainNavbar">
+                        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                            <li class="nav-item">
+                                <a class="nav-link text-decoration-none @(currentController == "Home" ? "active" : "")"
+                                   asp-controller="Home" asp-action="Index">
+                                    <i class="bi bi-house-door me-1"></i>Ana Sayfa
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link nav-movie text-decoration-none @(currentController == "Movie" ? "active" : "")"
+                                   asp-controller="Movie" asp-action="Index">
+                                    <i class="bi bi-film me-1"></i>Filmler
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link nav-book text-decoration-none @(currentController == "Book" ? "active" : "")"
+                                   asp-controller="Book" asp-action="Index">
+                                    <i class="bi bi-book me-1"></i>Kitaplar
+                                </a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link nav-agenda text-decoration-none @(currentController == "Category" ? "active" : "")"
+                                   asp-controller="Category" asp-action="Index">
+                                    <i class="bi bi-collection me-1"></i>Koleksiyonlarım
+                                </a>
+                            </li>
+
+                            @* Yönetim Açılır Menüsü: Sadece Yönetici (Admin) ve Editör rollerine açılır *@
+                            @if (isPrivileged)
+                            {
+                                <li class="nav-item dropdown">
+                                    <a class="nav-link dropdown-toggle text-admin-accent fw-semibold text-decoration-none @(isManagementActive ? "active" : "")"
+                                       href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                        <i class="bi bi-sliders2 me-1"></i>Yönetim
+                                    </a>
+                                    <ul class="dropdown-menu dropdown-menu-dark border-secondary shadow">
+                                        <li>
+                                            <a class="dropdown-item text-decoration-none @(currentController == "Analytics" ? "active" : "")"
+                                               asp-controller="Analytics" asp-action="Index">
+                                                <i class="bi bi-bar-chart-line text-info-accent me-2"></i>Analiz Paneli
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <hr class="dropdown-divider border-secondary opacity-25" />
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item text-decoration-none @(currentController == "ReferenceMovie" ? "active" : "")"
+                                               asp-controller="ReferenceMovie" asp-action="Index">
+                                                <i class="bi bi-database text-movie-accent me-2"></i>Film Öneri Havuzu
+                                            </a>
+                                        </li>
+                                        <li>
+                                            <a class="dropdown-item text-decoration-none @(currentController == "ReferenceBook" ? "active" : "")"
+                                               asp-controller="ReferenceBook" asp-action="Index">
+                                                <i class="bi bi-archive text-book-accent me-2"></i>Kitap Öneri Havuzu
+                                            </a>
+                                        </li>
+                                        @if (isAdmin)
+                                        {
+                                            <li>
+                                                <hr class="dropdown-divider border-secondary opacity-25" />
+                                            </li>
+                                            <li>
+                                                <a class="dropdown-item text-decoration-none @(currentController == "User" ? "active" : "")"
+                                                   asp-controller="User" asp-action="Index">
+                                                    <i class="bi bi-person-gear text-admin-accent me-2"></i>Kullanıcı Yönetimi
+                                                </a>
+                                            </li>
+                                        }
+                                    </ul>
+                                </li>
+                            }
+                        </ul>
+
+                        @* Sağ Kullanıcı Bilgisi, Rol Rozeti ve CSRF Korumalı Çıkış Formu *@
+                        <div class="d-flex align-items-center gap-3">
+                            <a asp-controller="Account" asp-action="Profile"
+                               class="text-end text-decoration-none d-flex align-items-center gap-2 px-2 py-1 rounded @(currentController == "Account" ? "bg-secondary bg-opacity-25" : "")"
+                               title="Hesap Ayarları">
+                                <div>
+                                    <span class="fw-semibold text-white d-block lh-1">@User.Identity!.Name</span>
+                                    @{
+                                        var role = User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "Member";
+                                        var roleLabel = role == "Admin" ? "Yönetici" : (role == "Editor" ? "Editör" :
+                 "Kullanıcı");
+                                        var roleColor = role == "Admin" ? "bg-danger" : (role == "Editor" ? "bg-warning text-dark" : "bg-secondary");
+                                    }
+                                    <span class="badge @roleColor" style="font-size: 0.7rem;">@roleLabel</span>
+                                </div>
+                                <i class="bi bi-gear text-secondary"></i>
+                            </a>
+
+                            <form asp-controller="Auth" asp-action="Logout" method="post" class="m-0">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline-light btn-sm" title="Çıkış Yap">
+                                    <i class="bi bi-box-arrow-right"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </nav>
+        </header>
+    }
+
+    @* Alt Sayfa İçeriklerinin Yerleştiği Ana Gövde *@
+    <main class="@(isAuthenticated ? "container py-4 flex-grow-1" : "flex-grow-1 d-flex flex-column")">
+        @RenderBody()
+    </main>
+
+    @* Sağ Alt Bildirim (Toast) Kapsayıcısı *@
+    <div id="toastContainer"></div>
+
+    @* Tüm Sayfalarda Ortak Alt Bilgi Şeridi *@
+    <footer class="border-top py-4 text-secondary small" style="background-color: #0d0e11;">
+        <div class="container">
+            <div class="row align-items-center gy-3">
+                <div class="col-md-5 d-flex align-items-center gap-3">
+                    <a asp-controller="Home" asp-action="Index" class="text-decoration-none">
+                        <img src="~/images/otium-logo.png" alt="Otium"
+                             style="height: 36px; width: auto; object-fit: contain;" />
+                    </a>
+                    <span class="text-secondary">Kişisel Film ve Kitap Arşiv Sistemi</span>
+                </div>
+
+                <div class="col-md-7 d-flex flex-wrap justify-content-md-end gap-4">
+                    <div>
+                        <span class="text-white fw-semibold d-block mb-1" style="font-size: 0.75rem;">Platform</span>
+                        <div class="d-flex gap-3">
+                            <a asp-controller="Home" asp-action="About"
+                               class="text-secondary text-decoration-none">Hakkında</a>
+                        </div>
+                    </div>
+                    <div>
+                        <span class="text-white fw-semibold d-block mb-1" style="font-size: 0.75rem;">Yasal &amp;
+                            Veri</span>
+                            <div class="d-flex gap-3">
+                                <a href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#infoPrivacyModal"
+                                   class="text-secondary text-decoration-none">Kullanım Şartları</a>
+                                <a href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#infoPrivacyModal"
+                                   class="text-secondary text-decoration-none">Gizlilik</a>
+                                <a href="javascript:void(0)" data-bs-toggle="modal" data-bs-target="#infoPrivacyModal"
+                                   class="text-secondary text-decoration-none">Veri</a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-top mt-3 pt-3 text-center" style="font-size: 0.78rem;">
+                    &copy; 2026 Otium — Kişisel Film ve Kitap Arşiv &amp; Ajanda Sistemi
+                </div>
+            </div>
+        </footer>
+
+        @* Yasal ve Veri İzolasyonu Bilgilendirme Penceresi *@
+        <div class="modal fade" id="infoPrivacyModal" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h6 class="modal-title fw-bold text-white">
+                            <i class="bi bi-shield-check text-agenda-accent me-2"></i>Kullanım Şartları, Gizlilik ve Veri
+                            Yapısı
+                        </h6>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body small text-secondary" style="line-height: 1.65;">
+                        <p class="mb-2">
+                            <strong class="text-white">Veri İzolasyonu:</strong> Otium üzerinde eklediğiniz tüm film ve
+                            kitap kayıtları, puanlar, incelemeler ve koleksiyonlar yalnızca kendi kullanıcı hesabınıza
+                            bağlıdır.
+                        </p>
+                        <p class="mb-0">
+                            <strong class="text-white">Güvenlik &amp; Saklama:</strong> Parolalar SHA-256 özeti ile saklanır
+                            ve tüm veriler yerel SQLite veritabanı üzerinde tutulur.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @* İnternet bağlantısı olmadan çalışması için yerel jQuery ve Bootstrap JS dosyaları *@
+        <script src="~/lib/jquery/dist/jquery.min.js"></script>
+        <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+
+        
+        <script>
+            // AJAX işlemlerinden sonra sağ alt köşede geçici başarı/hata bildirimi gösteren ortak yardımcı fonksiyon
+            function showToast(message, isSuccess = true) {
+                const bgClass = isSuccess ? 'bg-success' : 'bg-danger';
+                const icon = isSuccess ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill';
+                const toastHtml = `
+                                    <div class="toast align-items-center text-white ${bgClass} border-0 show mb-2" role="alert">
+                                        <div class="d-flex">
+                                            <div class="toast-body fw-semibold">
+                                                <i class="bi ${icon} me-2"></i>${message}
+                                            </div>
+                                            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                                        </div>
+                                    </div>`;
+                const $toast = $(toastHtml).appendTo('#toastContainer');
+                setTimeout(() => $toast.fadeOut(300, function () { $(this).remove(); }), 3200);
+            }
+        </script>
+        @await RenderSectionAsync("Scripts", required: false)
+    </body>
+
+</html>

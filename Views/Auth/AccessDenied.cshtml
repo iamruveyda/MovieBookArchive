@@ -1,0 +1,24 @@
+@*
+ * Dosya Adı: Views/Auth/AccessDenied.cshtml
+ * Açıklama: Yetkisiz rol erişimlerinde veya başka bir kullanıcıya ait özel arşiv
+ *           sayfalarına erişim girişimlerinde gösterilen güvenlik uyarı sayfasıdır.
+ *@
+
+@{
+    ViewData["Title"] = "Erişim Reddedildi";
+}
+
+<div class="container flex-grow-1 d-flex align-items-center justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="archive-card p-4 p-md-5 text-center shadow">
+            <i class="bi bi-shield-exclamation display-3 text-danger d-block mb-3"></i>
+            <h4 class="fw-bold text-white mb-2">Bu Sayfaya Erişim Yetkiniz Yok</h4>
+            <p class="text-secondary small mb-4">
+                Görüntülemeye çalıştığınız alan yalnızca yetkili hesaplara veya ilgili içeriğin sahibine açıktır.
+            </p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-light px-4 text-decoration-none">
+                <i class="bi bi-house-door me-1"></i>Ana Sayfaya Dön
+            </a>
+        </div>
+    </div>
+</div>

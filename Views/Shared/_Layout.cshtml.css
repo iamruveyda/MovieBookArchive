@@ -1,0 +1,55 @@
+﻿/*
+ * Dosya Adı: Views/Shared/_Layout.cshtml.css
+ * Açıklama: _Layout.cshtml ana şablonuna özel CSS izolasyon (CSS Isolation) kurallarını
+ *           içerir; marka bağlantısı, koyu tema uyumlu kenarlıklar ve temel vurgu
+ *           öğelerinin düzenini belirler.
+ */
+
+/* Marka başlığının dar ekranlarda satır kırmadan hizalanması */
+a.navbar-brand {
+    white-space: normal;
+    text-align: center;
+    word-break: keep-all;
+}
+
+/* Varsayılan bağlantı görünümü ve üzerine gelindiğinde altı çizili vurgu */
+a {
+    color: inherit;
+    text-decoration: none;
+}
+
+a:hover {
+    text-decoration: underline;
+}
+
+/* Ana vurgu rengiyle eşleşen birincil buton ve aktif sekme stilleri */
+.btn-primary {
+    color: #fff;
+    background-color: var(--archive-accent);
+    border-color: var(--archive-accent);
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show>.nav-link {
+    color: #fff;
+    background-color: var(--archive-accent);
+    border-color: var(--archive-accent);
+}
+
+/* Koyu tema kenarlık ve gölge yardımcıları */
+.border-top {
+    border-top: 1px solid var(--archive-border) !important;
+}
+
+.border-bottom {
+    border-bottom: 1px solid var(--archive-border) !important;
+}
+
+.box-shadow {
+    box-shadow: 0 0.25rem 0.75rem rgba(0, 0, 0, 0.35);
+}
+
+button.accept-policy {
+    font-size: 1rem;
+    line-height: inherit;
+}
